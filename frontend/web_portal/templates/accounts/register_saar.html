@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إنشاء حساب طالب جديد وتقديم طلب تسكين - جامعة صنعاء</title>
+
+    <link rel="stylesheet" href="/static/vendor/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="/static/vendor/icons/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="/static/vendor/css/cairo.css">
+
+    <style>
+        :root {
+            --su-green: #0D5C3A;
+            --su-green-dark: #063822;
+            --su-gold: #E5A910;
+        }
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: linear-gradient(135deg, #063822 0%, #0D5C3A 55%, #041B10 100%);
+            min-height: 100vh;
+            padding: 24px 14px;
+            color: #0F172A;
+        }
+        .wizard-shell {
+            max-width: 960px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 22px;
+            border: 2px solid var(--su-gold);
+            box-shadow: 0 24px 60px rgba(0,0,0,0.35);
+            overflow: hidden;
+        }
+        .wizard-banner {
+            background: linear-gradient(180deg, #063822 0%, #0D5C3A 100%);
+            color: #fff;
+            padding: 22px 28px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px;
+            border-bottom: 3px solid var(--su-gold);
+        }
+        .wizard-banner img {
+            width: 64px;
+            height: 64px;
+            background: #fff;
+            border-radius: 50%;
+            padding: 4px;
+            border: 2px solid var(--su-gold);
+            object-fit: contain;
+        }
+        .stepper-bar {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            padding: 16px 24px;
+            background: #F8FAFC;
+            border-bottom: 1px solid #E2E8F0;
+        }
+        @media (max-width: 767px) {
+            .stepper-bar {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        .step-pill {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: #fff;
+            border: 1.5px solid #CBD5E1;
+            opacity: 0.65;
+            transition: all 0.2s ease;
+        }
+        .step-pill.active {
+            border-color: var(--su-green);
+            background: #ECFDF5;
+            opacity: 1;
+            box-shadow: 0 4px 12px rgba(13,92,58,0.12);
+        }
+        .step-pill.done {
+            border-color: #10B981;
+            background: #F0FDF4;
+            opacity: 1;
+        }
+        .step-num {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #E2E8F0;
+            color: #334155;
+            font-weight: 800;
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .step-pill.active .step-num {
+            background: var(--su-green);
+            color: #fff;
+        }
+        .step-pill.done .step-num {
+            background: #10B981;
+            color: #fff;
+        }
+        .wizard-body {
+            padding: 26px 28px;
+        }
+        .saar-readonly-card {
+            background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 100%);
+            border: 1.5px solid #86EFAC;
+            border-radius: 16px;
+            padding: 18px 20px;
+        }
+        .saar-field {
+            background: #fff;
+            border: 1px solid #E2E8F0;
+            border-radius: 10px;
+            padding: 8px 12px;
+            height: 100%;
+        }
+        .saar-field .lbl {
+            font-size: 11.5px;
+            color: #64748B;
+            display: block;
+        }
+        .saar-field .val {
+            font-weight: 700;
+            color: #0F172A;
+            font-size: 13.5px;
+        }
+        .upload-slot {
+            border: 2px dashed #94A3B8;
+            border-radius: 14px;
+            padding: 16px;
+            text-align: center;
+            background: #F8FAFC;
+            transition: all 0.2s ease;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .upload-slot.has-file {
+            border-style: solid;
+            border-color: #10B981;
+            background: #F0FDF4;
+        }
+        .preview-thumb {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            border-radius: 10px;
+            border: 1px solid #CBD5E1;
+            display: none;
+            margin-top: 10px;
+            background: #fff;
+        }
+        .btn-su {
+            background: var(--su-green);
+            color: #fff;
+            font-weight: 700;
+            border-radius: 11px;
+            padding: 10px 22px;
+            border: none;
+        }
+        .btn-su:hover {
+            background: var(--su-green-dark);
+            color: #fff;
+        }
+        .btn-su:disabled {
+            background: #94A3B8;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body>
+
+<div class="wizard-shell">
+    <!-- ترويسة المعالج -->
+    <div class="wizard-banner">
+        <div class="d-flex align-items-center gap-3">
+            <img src="/static/images/sanaa_university_logo.png" alt="شعار جامعة صنعاء">
+            <div>
+                <h5 class="fw-bold mb-0">تسجيل طالب جديد وتقديم طلب السكن</h5>
+                <div class="small text-warning">جامعة صنعاء — السكن الجامعي</div>
+            </div>
+        </div>
+        <a href="{% url 'login' %}" class="btn btn-outline-light btn-sm fw-bold">
+            <i class="bi bi-box-arrow-in-left me-1"></i> تسجيل الدخول
+        </a>
+    </div>
+
+    <!-- شريط الخطوات المتسلسلة (مقفلة حتى إنجاز السابقة) -->
+    <div class="stepper-bar">
+        <div class="step-pill active" id="pillStep1">
+            <span class="step-num" id="numStep1">1</span>
+            <div class="fw-bold small">رقم القيد</div>
+        </div>
+        <div class="step-pill" id="pillStep2">
+            <span class="step-num" id="numStep2"><i class="bi bi-lock-fill"></i></span>
+            <div class="fw-bold small">التواصل وولي الأمر</div>
+        </div>
+        <div class="step-pill" id="pillStep3">
+            <span class="step-num" id="numStep3"><i class="bi bi-lock-fill"></i></span>
+            <div class="fw-bold small">إثبات الهوية</div>
+        </div>
+        <div class="step-pill" id="pillStep4">
+            <span class="step-num" id="numStep4"><i class="bi bi-lock-fill"></i></span>
+            <div class="fw-bold small">كلمة المرور والإرسال</div>
+        </div>
+    </div>
+
+    <div class="wizard-body">
+        {% if messages %}
+            {% for msg in messages %}
+            <div class="alert alert-{% if msg.tags == 'success' %}success{% elif msg.tags == 'warning' %}warning{% else %}danger{% endif %} py-2 small">
+                <i class="bi bi-exclamation-circle-fill me-1"></i> {{ msg }}
+            </div>
+            {% endfor %}
+        {% endif %}
+
+        <form method="POST" enctype="multipart/form-data" id="saarRegistrationForm" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="university_id" id="confirmedUniId">
+
+            <!-- ==================== المرحلة 1: الاستعلام من سار برقم القيد فقط ==================== -->
+            <div id="paneStep1">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                    <h5 class="fw-bold text-success mb-0"><i class="bi bi-person-vcard me-1"></i> أدخل رقم القيد الجامعي</h5>
+                    <button type="button" class="btn btn-outline-success btn-sm fw-bold" data-bs-toggle="modal" data-bs-target="#saarDirectoryModal">
+                        <i class="bi bi-list-columns-reverse me-1"></i> أرقام قيد للتجربة
+                    </button>
+                </div>
+
+                <div class="p-3 bg-light border rounded-4 mb-3">
+                    <div class="row g-2">
+                        <div class="col-md-8">
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="bi bi-person-vcard text-success fs-5"></i></span>
+                                <input type="text" id="saarIdInput" class="form-control form-control-lg font-monospace fw-bold"
+                                       placeholder="مثال: 24164063"
+                                       onkeydown="if(event.key==='Enter'){event.preventDefault(); fetchFromSaar();}">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <button type="button" class="btn btn-su w-100 h-100 fs-6" id="btnSaarFetch" onclick="fetchFromSaar()">
+                                <i class="bi bi-search me-1"></i> جلب البيانات
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="saarLookupAlert" class="d-none"></div>
+
+                <!-- بطاقة بيانات سار المستردة (تظهر فقط بعد نجاح الاستعلام) -->
+                <div id="saarResultCard" class="saar-readonly-card d-none mb-3">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 border-bottom pb-2 mb-3">
+                        <div>
+                            <span class="badge bg-success px-3 py-2"><i class="bi bi-patch-check-fill me-1"></i> تم التحقق والمطابقة الرسمية من نظام سار</span>
+                        </div>
+                        <span class="small text-muted fw-bold"><i class="bi bi-lock-fill text-success"></i> بيانات أكاديمية رسمية للقراءة فقط</span>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-5">
+                            <div class="saar-field">
+                                <span class="lbl">اسم الطالب الرباعي في سار</span>
+                                <span class="val fs-6 text-success" id="sr_full_name">-</span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="saar-field">
+                                <span class="lbl">رقم القيد الجامعي</span>
+                                <span class="val font-monospace" id="sr_uid">-</span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <div class="saar-field">
+                                <span class="lbl">الرقم الوطني وعام القيد</span>
+                                <span class="val"><span id="sr_nid" class="font-monospace">-</span> • <span id="sr_eyear" class="text-muted small">-</span></span>
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <div class="saar-field">
+                                <span class="lbl">الكلية (رمز الكلية <code id="sr_ccode"></code>)</span>
+                                <span class="val" id="sr_college">-</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="saar-field">
+                                <span class="lbl">القسم العلمي</span>
+                                <span class="val" id="sr_dept">-</span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="saar-field">
+                                <span class="lbl">التخصص الأكاديمي</span>
+                                <span class="val" id="sr_major">-</span>
+                            </div>
+                        </div>
+
+                        <div class="col-6 col-md-3">
+                            <div class="saar-field">
+                                <span class="lbl">المستوى الدراسي</span>
+                                <span class="val text-primary" id="sr_level">-</span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="saar-field">
+                                <span class="lbl">نظام القبول والدراسة</span>
+                                <span class="val" id="sr_system">-</span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="saar-field">
+                                <span class="lbl">المعدل الأكاديمي وحالة القيد</span>
+                                <span class="val text-success"><span id="sr_gpa">-</span>% • <span class="badge bg-success-subtle text-success" id="sr_status">مقيد منتظم</span></span>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="saar-field">
+                                <span class="lbl">الفرع السكني المؤهل له</span>
+                                <span class="val" id="sr_branch">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex justify-content-end pt-2 border-top">
+                        <button type="button" class="btn btn-su" onclick="goToStep(2)">
+                            التالي <i class="bi bi-arrow-left ms-1"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ==================== المرحلة 2: بيانات التواصل والإقامة وولي الأمر ==================== -->
+            <div id="paneStep2" class="d-none">
+                <h5 class="fw-bold text-success mb-3"><i class="bi bi-geo-alt-fill me-1"></i> بيانات التواصل وولي الأمر</h5>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">رقم الهاتف الشخصي للطالب <span class="text-danger">*</span></label>
+                        <input type="tel" name="phone" id="inp_phone" class="form-control font-monospace" placeholder="77XXXXXXX" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">محافظة الإقامة الدائمة <span class="text-danger">*</span></label>
+                        <select name="governorate" id="inp_gov" class="form-select" required>
+                            <option value="تعز">تعز</option><option value="إب">إب</option><option value="حضرموت">حضرموت</option>
+                            <option value="عدن">عدن</option><option value="الحديدة">الحديدة</option><option value="ذمار">ذمار</option>
+                            <option value="حجة">حجة</option><option value="عمران">عمران</option><option value="البيضاء">البيضاء</option>
+                            <option value="الضالع">الضالع</option><option value="مأرب">مأرب</option><option value="المحويت">المحويت</option>
+                            <option value="ريمة">ريمة</option><option value="صعدة">صعدة</option><option value="لحج">لحج</option>
+                            <option value="أبين">أبين</option><option value="شبوة">شبوة</option><option value="الجوف">الجوف</option>
+                            <option value="المهرة">المهرة</option><option value="سقطرى">سقطرى</option><option value="صنعاء">صنعاء</option>
+                            <option value="أمانة العاصمة">أمانة العاصمة</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">فصيلة الدم</label>
+                        <select name="blood_type" id="inp_blood" class="form-select">
+                            <option value="O+">O+</option><option value="A+">A+</option><option value="B+">B+</option><option value="AB+">AB+</option>
+                            <option value="O-">O-</option><option value="A-">A-</option><option value="B-">B-</option><option value="AB-">AB-</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">العنوان الدائم بالتفصيل (المديرية / العزلة / الحي) <span class="text-danger">*</span></label>
+                        <input type="text" name="address" id="inp_address" class="form-control" required>
+                    </div>
+                </div>
+
+                <div class="p-3 bg-light border rounded-3 mb-4">
+                    <h6 class="fw-bold text-success mb-3"><i class="bi bi-shield-check me-1"></i> بيانات ولي الأمر المعتمد</h6>
+                    <div class="row g-3">
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold">اسم ولي الأمر الرباعي <span class="text-danger">*</span></label>
+                            <input type="text" name="guardian_name" id="inp_gname" class="form-control" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-bold">صلة القرابة</label>
+                            <select name="guardian_relationship" class="form-select">
+                                <option value="أب">أب</option><option value="أخ">أخ</option><option value="عم">عم</option>
+                                <option value="خال">خال</option><option value="جد">جد</option><option value="زوج">زوج</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-bold">هاتف ولي الأمر <span class="text-danger">*</span></label>
+                            <input type="tel" name="guardian_phone" id="inp_gphone" class="form-control font-monospace" required>
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-bold">هوية ولي الأمر</label>
+                            <input type="text" name="guardian_national_id" id="inp_gnid" class="form-control font-monospace">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="step2Alert" class="alert alert-danger py-2 small d-none"></div>
+
+                <div class="d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary" onclick="goToStep(1)">
+                        <i class="bi bi-arrow-right me-1"></i> رجوع لبيانات سار
+                    </button>
+                    <button type="button" class="btn btn-su" onclick="validateStep2AndNext()">
+                        حفظ والانتقال لإثبات الهوية والوثائق <i class="bi bi-arrow-left ms-1"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ==================== المرحلة 3: التحقق البصري من الهوية ومنع انتحال الشخصية ==================== -->
+            <div id="paneStep3" class="d-none">
+                <h5 class="fw-bold text-success mb-3"><i class="bi bi-person-bounding-box me-1"></i> إرفاق وثائق إثبات الهوية</h5>
+
+                <div class="row g-3 mb-3">
+                    <!-- 1. البطاقة الأمامية -->
+                    <div class="col-md-4">
+                        <div class="upload-slot" id="slotFront">
+                            <div>
+                                <div class="text-success fs-2 mb-1"><i class="bi bi-credit-card-2-front"></i></div>
+                                <div class="fw-bold small">البطاقة الشخصية (أمام) <span class="text-danger">*</span></div>
+                                <img id="prevFront" class="preview-thumb" alt="معاينة الوجه الأمامي">
+                            </div>
+                            <div class="mt-3">
+                                <input type="file" name="doc_id_front" id="fileIdFront" class="form-control form-control-sm" accept="image/*,.pdf" onchange="handleDocPreview(this, 'prevFront', 'slotFront')">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 2. البطاقة الخلفية -->
+                    <div class="col-md-4">
+                        <div class="upload-slot" id="slotBack">
+                            <div>
+                                <div class="text-primary fs-2 mb-1"><i class="bi bi-credit-card-2-back"></i></div>
+                                <div class="fw-bold small">البطاقة الشخصية (خلف) <span class="text-danger">*</span></div>
+                                <img id="prevBack" class="preview-thumb" alt="معاينة الوجه الخلفي">
+                            </div>
+                            <div class="mt-3">
+                                <input type="file" name="doc_id_back" id="fileIdBack" class="form-control form-control-sm" accept="image/*,.pdf" onchange="handleDocPreview(this, 'prevBack', 'slotBack')">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 3. صورة سيلفي حية مع البطاقة -->
+                    <div class="col-md-4">
+                        <div class="upload-slot" id="slotSelfie">
+                            <div>
+                                <div class="text-danger fs-2 mb-1"><i class="bi bi-camera-fill"></i></div>
+                                <div class="fw-bold small">سيلفي مع البطاقة <span class="text-danger">*</span></div>
+                                <img id="prevSelfie" class="preview-thumb" alt="معاينة السيلفي مع البطاقة">
+                            </div>
+                            <div class="mt-3 d-grid gap-1">
+                                <button type="button" class="btn btn-outline-success btn-sm" onclick="openCameraSelfieModal()">
+                                    <i class="bi bi-camera-video me-1"></i> التقاط بالكاميرا
+                                </button>
+                                <input type="file" name="doc_selfie_with_id" id="fileSelfie" class="form-control form-control-sm" accept="image/*" capture="user" onchange="handleDocPreview(this, 'prevSelfie', 'slotSelfie')">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- وثيقة إضافية اختيارية -->
+                <div class="p-3 bg-light border rounded-3 mb-3">
+                    <div class="row align-items-center g-2">
+                        <div class="col-md-5">
+                            <div class="fw-bold small"><i class="bi bi-mortarboard text-success me-1"></i> البطاقة الجامعية (اختياري)</div>
+                        </div>
+                        <div class="col-md-7">
+                            <input type="file" name="doc_uni_card" class="form-control form-control-sm" accept="image/*,.pdf">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="step3Alert" class="alert alert-danger py-2 small d-none"></div>
+
+                <div class="d-flex justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary" onclick="goToStep(2)">
+                        <i class="bi bi-arrow-right me-1"></i> رجوع للخطوة 2
+                    </button>
+                    <button type="button" class="btn btn-su" onclick="validateStep3AndNext()">
+                        تأكيد المرفقات والانتقال لتعيين كلمة المرور <i class="bi bi-arrow-left ms-1"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ==================== المرحلة 4: تعيين كلمة المرور وإرسال الطلب ==================== -->
+            <div id="paneStep4" class="d-none">
+                <h5 class="fw-bold text-success mb-3"><i class="bi bi-shield-lock-fill me-1"></i> تعيين كلمة المرور (<code id="finalUidLabel" class="text-success"></code>)</h5>
+
+                <div class="p-4 bg-light border rounded-4 mb-3">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small">كلمة المرور الجديدة للحساب <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="bi bi-key-fill text-success"></i></span>
+                                <input type="password" name="password" id="inp_pw1" class="form-control" placeholder="6 خانات أو أكثر" minlength="6" required>
+                                <button type="button" class="btn btn-outline-secondary" onclick="togglePw('inp_pw1', this)"><i class="bi bi-eye"></i></button>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small">تأكيد كلمة المرور <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white"><i class="bi bi-check2-square text-success"></i></span>
+                                <input type="password" name="confirm_password" id="inp_pw2" class="form-control" placeholder="أعد كتابة كلمة المرور" minlength="6" required>
+                                <button type="button" class="btn btn-outline-secondary" onclick="togglePw('inp_pw2', this)"><i class="bi bi-eye"></i></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-check mt-3 pt-2 border-top">
+                        <input class="form-check-input" type="checkbox" id="pledgeChk" required>
+                        <label class="form-check-label small fw-bold" for="pledgeChk">
+                            أقر أنا (<span id="finalNameLabel" class="text-success"></span>) بصحة البيانات والوثائق المرفقة والالتزام بلوائح السكن.
+                        </label>
+                    </div>
+                </div>
+
+                <div id="step4Alert" class="alert alert-danger py-2 small d-none"></div>
+
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-secondary" onclick="goToStep(3)">
+                        <i class="bi bi-arrow-right me-1"></i> رجوع للمرفقات
+                    </button>
+                    <button type="submit" class="btn btn-su btn-lg px-4" id="btnFinalSubmit">
+                        <i class="bi bi-send-check-fill me-2"></i> إنشاء الحساب ورفع طلب التسكين الآن
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- نافذة التقاط سيلفي مباشر بالكاميرا مع البطاقة -->
+<div class="modal fade" id="cameraSelfieModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius: 16px;">
+            <div class="modal-header bg-success text-white">
+                <h6 class="modal-title fw-bold"><i class="bi bi-camera-video me-1"></i> التقاط سيلفي حي مع البطاقة الشخصية</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" onclick="stopSelfieCamera()"></button>
+            </div>
+            <div class="modal-body text-center p-3">
+                <p class="small text-muted mb-2">أمسك بطاقتك الشخصية بجانب وجهك بحيث تظهر ملامح الوجه وبيانات البطاقة بوضوح ثم اضغط «التقاط الصورة».</p>
+                <video id="selfieVideo" autoplay playsinline style="width: 100%; max-height: 300px; border-radius: 12px; background: #000;"></video>
+                <canvas id="selfieCanvas" class="d-none"></canvas>
+                <div id="camErrBox" class="alert alert-warning small mt-2 d-none"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal" onclick="stopSelfieCamera()">إلغاء</button>
+                <button type="button" class="btn btn-success btn-sm fw-bold" onclick="captureSelfieFrame()">
+                    <i class="bi bi-camera-fill me-1"></i> التقاط واعتماد السيلفي
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- نافذة استعراض كشف أرقام القيد المتوفرة في ملف سار للتجربة السريعة -->
+<div class="modal fade" id="saarDirectoryModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow" style="border-radius: 16px;">
+            <div class="modal-header text-white" style="background: #0D5C3A;">
+                <h6 class="modal-title fw-bold"><i class="bi bi-database-check me-1"></i> دليل أرقام القيد في ملف بيانات (سار) للتجربة السريعة</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <input type="text" id="dirFilterInput" class="form-control form-control-sm mb-3" placeholder="ابحث بالاسم أو رقم القيد أو الكلية..." oninput="filterSaarDir(this.value)">
+
+                <ul class="nav nav-pills nav-fill small mb-3 bg-light p-1 rounded-3">
+                    <li class="nav-item">
+                        <button class="nav-link active py-1 fw-bold" data-bs-toggle="pill" data-bs-target="#tabCs4" type="button">
+                            دفعة علوم الحاسوب م4 ({{ saar_directory.cs4_batch|length }})
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link py-1 fw-bold" data-bs-toggle="pill" data-bs-target="#tabGenMale" type="button">
+                            طلاب كليات أخرى مستجدون ({{ saar_directory.multi_college_male|length }})
+                        </button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link py-1 fw-bold" data-bs-toggle="pill" data-bs-target="#tabGenFemale" type="button">
+                            طالبات السكن الجامعي ({{ saar_directory.multi_college_female|length }})
+                        </button>
+                    </li>
+                </ul>
+
+                <div class="tab-content" style="max-height: 380px; overflow-y: auto;">
+                    <div class="tab-pane fade show active" id="tabCs4">
+                        <div class="table-responsive"><table class="table table-sm table-hover align-middle small saar-dir-table">
+                            <thead class="table-light"><tr><th>رقم القيد</th><th>اسم الطالب</th><th>الكلية والمستوى</th><th>اختيار</th></tr></thead>
+                            <tbody>
+                                {% for s in saar_directory.cs4_batch %}
+                                <tr class="saar-dir-row">
+                                    <td><code class="fw-bold">{{ s.university_id }}</code></td>
+                                    <td class="fw-bold">{{ s.full_name }}</td>
+                                    <td>{{ s.department }} • {{ s.level }}</td>
+                                    <td>
+                                        {% if s.is_registered %}
+                                        <span class="badge bg-secondary">مسجل</span>
+                                        {% else %}
+                                        <button type="button" class="btn btn-sm btn-outline-success py-0 px-2" onclick="pickSaarId('{{ s.university_id }}')">استخدام</button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table></div>
+                    </div>
+
+                    <div class="tab-pane fade" id="tabGenMale">
+                        <div class="table-responsive"><table class="table table-sm table-hover align-middle small saar-dir-table">
+                            <thead class="table-light"><tr><th>رقم القيد</th><th>اسم الطالب</th><th>الكلية والتخصص</th><th>اختيار</th></tr></thead>
+                            <tbody>
+                                {% for s in saar_directory.multi_college_male %}
+                                <tr class="saar-dir-row">
+                                    <td><code class="fw-bold">{{ s.university_id }}</code></td>
+                                    <td class="fw-bold">{{ s.full_name }}</td>
+                                    <td>{{ s.college }} — {{ s.major }} ({{ s.level }})</td>
+                                    <td>
+                                        {% if s.is_registered %}
+                                        <span class="badge bg-secondary">مسجل</span>
+                                        {% else %}
+                                        <button type="button" class="btn btn-sm btn-outline-success py-0 px-2" onclick="pickSaarId('{{ s.university_id }}')">استخدام</button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table></div>
+                    </div>
+
+                    <div class="tab-pane fade" id="tabGenFemale">
+                        <div class="table-responsive"><table class="table table-sm table-hover align-middle small saar-dir-table">
+                            <thead class="table-light"><tr><th>رقم القيد</th><th>اسم الطالبة</th><th>الكلية والتخصص</th><th>اختيار</th></tr></thead>
+                            <tbody>
+                                {% for s in saar_directory.multi_college_female %}
+                                <tr class="saar-dir-row">
+                                    <td><code class="fw-bold">{{ s.university_id }}</code></td>
+                                    <td class="fw-bold">{{ s.full_name }}</td>
+                                    <td>{{ s.college }} — {{ s.major }} ({{ s.level }})</td>
+                                    <td>
+                                        {% if s.is_registered %}
+                                        <span class="badge bg-secondary">مسجلة</span>
+                                        {% else %}
+                                        <button type="button" class="btn btn-sm btn-outline-success py-0 px-2" onclick="pickSaarId('{{ s.university_id }}')">استخدام</button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/static/vendor/js/bootstrap.bundle.min.js"></script>
+<script>
+    var saarVerifiedData = null;
+    var highestUnlockedStep = 1;
+    var selfieStream = null;
+
+    function pickSaarId(uid) {
+        document.getElementById('saarIdInput').value = uid;
+        var m = bootstrap.Modal.getInstance(document.getElementById('saarDirectoryModal'));
+        if (m) m.hide();
+        fetchFromSaar();
+    }
+
+    function filterSaarDir(q) {
+        var term = (q || '').trim().toLowerCase();
+        document.querySelectorAll('.saar-dir-row').forEach(function (tr) {
+            tr.style.display = (!term || tr.innerText.toLowerCase().indexOf(term) !== -1) ? '' : 'none';
+        });
+    }
+
+    function fetchFromSaar() {
+        var uid = (document.getElementById('saarIdInput').value || '').trim();
+        var alertEl = document.getElementById('saarLookupAlert');
+        var cardEl = document.getElementById('saarResultCard');
+        if (!uid) {
+            alertEl.className = 'alert alert-warning py-2 small';
+            alertEl.innerHTML = '<i class="bi bi-exclamation-triangle me-1"></i> يرجى إدخال رقم القيد الجامعي أولاً.';
+            cardEl.classList.add('d-none');
+            return;
+        }
+        var btn = document.getElementById('btnSaarFetch');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> جاري الاسترداد من سار...';
+
+        fetch('/admissions/api/saar-lookup/?university_id=' + encodeURIComponent(uid))
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-search me-1"></i> استعلام وجلب من سار';
+                if (!res.ok) {
+                    saarVerifiedData = null;
+                    cardEl.classList.add('d-none');
+                    alertEl.className = 'alert alert-danger py-2 small';
+                    alertEl.innerHTML = '<i class="bi bi-x-octagon-fill me-1"></i> ' + res.error;
+                    return;
+                }
+                if (res.already_registered) {
+                    saarVerifiedData = null;
+                    cardEl.classList.add('d-none');
+                    alertEl.className = 'alert alert-warning py-2 small';
+                    alertEl.innerHTML = '<i class="bi bi-info-circle-fill me-1"></i> رقم القيد (<strong>' + uid + '</strong> — ' + res.data.full_name + ') لديه حساب مسجل مسبقاً في منصة السكن. <a href="/accounts/login/" class="fw-bold text-dark">اضغط هنا لتسجيل الدخول ومتابعة طلبك</a>.';
+                    return;
+                }
+
+                alertEl.className = 'd-none';
+                var d = res.data;
+                saarVerifiedData = d;
+                document.getElementById('confirmedUniId').value = d.university_id;
+                document.getElementById('sr_full_name').textContent = d.full_name;
+                document.getElementById('sr_uid').textContent = d.university_id;
+                document.getElementById('sr_nid').textContent = d.national_id;
+                document.getElementById('sr_eyear').textContent = 'دفعة ' + d.enrollment_academic_year;
+                document.getElementById('sr_ccode').textContent = d.college_code;
+                document.getElementById('sr_college').textContent = d.college;
+                document.getElementById('sr_dept').textContent = d.department;
+                document.getElementById('sr_major').textContent = d.major;
+                document.getElementById('sr_level').textContent = d.level;
+                document.getElementById('sr_system').textContent = d.study_system_display;
+                document.getElementById('sr_gpa').textContent = d.gpa;
+                document.getElementById('sr_status').textContent = d.enrollment_status;
+                document.getElementById('sr_branch').textContent = d.eligible_branch_name;
+
+                // Pre-fill Step 2 fields from SAAR record
+                document.getElementById('inp_phone').value = d.phone || '';
+                document.getElementById('inp_gov').value = d.governorate || 'تعز';
+                document.getElementById('inp_blood').value = d.blood_type || 'O+';
+                document.getElementById('inp_address').value = d.address || '';
+                document.getElementById('inp_gname').value = d.guardian_name || '';
+                document.getElementById('inp_gphone').value = d.guardian_phone || '';
+                document.getElementById('inp_gnid').value = d.guardian_national_id || '';
+
+                document.getElementById('finalUidLabel').textContent = d.university_id;
+                document.getElementById('finalNameLabel').textContent = d.full_name;
+
+                highestUnlockedStep = Math.max(highestUnlockedStep, 2);
+                cardEl.classList.remove('d-none');
+            })
+            .catch(function () {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-search me-1"></i> استعلام وجلب من سار';
+                alertEl.className = 'alert alert-danger py-2 small';
+                alertEl.textContent = 'تعذر الاتصال بخدمة الاستعلام؛ يرجى المحاولة مرة أخرى.';
+            });
+    }
+
+    function goToStep(stepNum) {
+        if (stepNum > highestUnlockedStep) return;
+        for (var i = 1; i <= 4; i++) {
+            document.getElementById('paneStep' + i).classList.toggle('d-none', i !== stepNum);
+            var pill = document.getElementById('pillStep' + i);
+            var num = document.getElementById('numStep' + i);
+            pill.classList.remove('active', 'done');
+            if (i === stepNum) {
+                pill.classList.add('active');
+                num.innerHTML = String(i);
+            } else if (i < highestUnlockedStep && i < stepNum) {
+                pill.classList.add('done');
+                num.innerHTML = '<i class="bi bi-check2"></i>';
+            } else if (i <= highestUnlockedStep) {
+                num.innerHTML = String(i);
+            } else {
+                num.innerHTML = '<i class="bi bi-lock-fill"></i>';
+            }
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function validateStep2AndNext() {
+        var ph = document.getElementById('inp_phone').value.trim();
+        var addr = document.getElementById('inp_address').value.trim();
+        var gn = document.getElementById('inp_gname').value.trim();
+        var gp = document.getElementById('inp_gphone').value.trim();
+        var al = document.getElementById('step2Alert');
+        if (ph.length < 7 || !addr || !gn || gp.length < 7) {
+            al.textContent = 'يرجى استكمال رقم الهاتف والعنوان التفصيلي واسم وهاتف ولي الأمر بشكل صحيح قبل الانتقال للخطوة التالية.';
+            al.classList.remove('d-none');
+            return;
+        }
+        al.classList.add('d-none');
+        highestUnlockedStep = Math.max(highestUnlockedStep, 3);
+        goToStep(3);
+    }
+
+    function handleDocPreview(input, imgId, slotId) {
+        var slot = document.getElementById(slotId);
+        var img = document.getElementById(imgId);
+        if (input.files && input.files[0]) {
+            slot.classList.add('has-file');
+            var f = input.files[0];
+            if (f.type.indexOf('image/') === 0) {
+                var reader = new FileReader();
+                reader.onload = function (e) {
+                    img.src = e.target.result;
+                    img.style.display = 'block';
+                };
+                reader.readAsDataURL(f);
+            } else {
+                img.style.display = 'none';
+            }
+        } else {
+            slot.classList.remove('has-file');
+            img.style.display = 'none';
+        }
+    }
+
+    function validateStep3AndNext() {
+        var f1 = document.getElementById('fileIdFront').files.length;
+        var f2 = document.getElementById('fileIdBack').files.length;
+        var f3 = document.getElementById('fileSelfie').files.length;
+        var al = document.getElementById('step3Alert');
+        if (!f1 || !f2 || !f3) {
+            al.innerHTML = '<i class="bi bi-exclamation-triangle-fill me-1"></i> لا يمكن الانتقال للخطوة الرابعة قبل رفع الصور الثلاث الإلزامية كافة: (البطاقة الأمامية + البطاقة الخلفية + صورة السيلفي مع البطاقة).';
+            al.classList.remove('d-none');
+            return;
+        }
+        al.classList.add('d-none');
+        highestUnlockedStep = Math.max(highestUnlockedStep, 4);
+        goToStep(4);
+    }
+
+    function togglePw(id, btn) {
+        var inp = document.getElementById(id);
+        var ic = btn.querySelector('i');
+        if (inp.type === 'password') {
+            inp.type = 'text';
+            ic.className = 'bi bi-eye-slash';
+        } else {
+            inp.type = 'password';
+            ic.className = 'bi bi-eye';
+        }
+    }
+
+    document.getElementById('saarRegistrationForm').addEventListener('submit', function (e) {
+        var uid = document.getElementById('confirmedUniId').value.trim();
+        var p1 = document.getElementById('inp_pw1').value;
+        var p2 = document.getElementById('inp_pw2').value;
+        var chk = document.getElementById('pledgeChk').checked;
+        var al = document.getElementById('step4Alert');
+
+        if (!uid) {
+            e.preventDefault();
+            goToStep(1);
+            return;
+        }
+        if (p1.length < 6) {
+            e.preventDefault();
+            al.textContent = 'يجب ألا تقل كلمة المرور عن 6 خانات.';
+            al.classList.remove('d-none');
+            return;
+        }
+        if (p1 !== p2) {
+            e.preventDefault();
+            al.textContent = 'كلمتا المرور غير متطابقتين؛ يرجى التأكد من إعادة كتابتها بشكل مطابق.';
+            al.classList.remove('d-none');
+            return;
+        }
+        if (!chk) {
+            e.preventDefault();
+            al.textContent = 'يرجى الموافقة على إقرار صحة الهوية والبيانات قبل الإرسال.';
+            al.classList.remove('d-none');
+            return;
+        }
+        al.classList.add('d-none');
+        var btn = document.getElementById('btnFinalSubmit');
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> جاري إنشاء الحساب ورفع الوثائق والطلب...';
+        setTimeout(function () { btn.disabled = true; }, 20);
+    });
+
+    function openCameraSelfieModal() {
+        var modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('cameraSelfieModal'));
+        modal.show();
+        var errBox = document.getElementById('camErrBox');
+        errBox.classList.add('d-none');
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
+                .then(function (stream) {
+                    selfieStream = stream;
+                    document.getElementById('selfieVideo').srcObject = stream;
+                })
+                .catch(function () {
+                    errBox.textContent = 'تعذر الوصول المباشر للكاميرا؛ يمكنك اختيار صورة السيلفي من جهازك عبر زر اختيار الملف.';
+                    errBox.classList.remove('d-none');
+                });
+        }
+    }
+
+    function stopSelfieCamera() {
+        if (selfieStream) {
+            selfieStream.getTracks().forEach(function (t) { t.stop(); });
+            selfieStream = null;
+        }
+    }
+
+    function captureSelfieFrame() {
+        var video = document.getElementById('selfieVideo');
+        if (!selfieStream || !video.videoWidth) return;
+        var canvas = document.getElementById('selfieCanvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        canvas.toBlob(function (blob) {
+            if (!blob) return;
+            var file = new File([blob], 'live_selfie_with_id.jpg', { type: 'image/jpeg' });
+            var dt = new DataTransfer();
+            dt.items.add(file);
+            var inp = document.getElementById('fileSelfie');
+            inp.files = dt.files;
+            handleDocPreview(inp, 'prevSelfie', 'slotSelfie');
+            stopSelfieCamera();
+            bootstrap.Modal.getInstance(document.getElementById('cameraSelfieModal')).hide();
+        }, 'image/jpeg', 0.92);
+    }
+</script>
+</body>
+</html>

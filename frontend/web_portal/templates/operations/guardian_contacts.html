@@ -1,0 +1,118 @@
+{% extends 'base/base.html' %}
+
+{% block title %}استدعاء وتواصل ولي الأمر - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-telephone-outbound-fill text-success"></i> استدعاء وتواصل ولي الأمر</h4>
+    </div>
+    <button class="btn btn-university btn-sm" data-bs-toggle="modal" data-bs-target="#newSummonsModal">
+        <i class="bi bi-plus-circle"></i> تسجيل استدعاء / تواصل
+    </button>
+</div>
+
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-journal-bookmark-fill"></i> سجل الاستدعاءات والتواصل ({{ logs|length }})</h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>التاريخ</th>
+                    <th>الطالب / الطالبة</th>
+                    <th>ولي الأمر والهاتف</th>
+                    <th>السبب وموعد الحضور</th>
+                    <th>الخلاصة</th>
+                    <th>الموظف</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in logs %}
+                <tr>
+                    <td class="small text-muted text-nowrap">{{ item.created_at|date:"Y/m/d H:i" }}</td>
+                    <td>
+                        <div class="fw-bold">{{ item.student.full_name }}</div>
+                        <div class="small text-muted"><code>{{ item.student.university_id }}</code> — {{ item.branch.name }}</div>
+                    </td>
+                    <td>
+                        <div class="fw-bold small">{{ item.guardian_name }}</div>
+                        <div class="small text-muted"><code>{{ item.guardian_phone }}</code></div>
+                    </td>
+                    <td>
+                        <span class="badge bg-info-subtle text-info">{{ item.get_reason_display }}</span>
+                        {% if item.summons_date %}
+                        <div class="small text-danger fw-semibold mt-1"><i class="bi bi-calendar-event"></i> موعد: {{ item.summons_date }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="small">{{ item.summary }}</td>
+                    <td class="small fw-semibold">{% if item.logged_by %}{{ item.logged_by.get_full_name|default:item.logged_by.username }}{% else %}-{% endif %}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">لا توجد سجلات استدعاء أو تواصل حالياً.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="newSummonsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down modal-dialog-scrollable">
+        <div class="modal-content">
+            <form method="POST">
+                {% csrf_token %}
+                <div class="modal-header bg-success text-white">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-telephone-outbound me-1"></i> تسجيل استدعاء / تواصل</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">الطالب / الطالبة <span class="text-danger">*</span></label>
+                        <select name="residency_id" class="form-select" required>
+                            <option value="">-- اختر الطالب المقيم --</option>
+                            {% for r in active_residencies %}
+                            <option value="{{ r.id }}">{{ r.student_name }} ({{ r.student_university_id }}) — {{ r.building.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-bold">اسم ولي الأمر / الوكيل <span class="text-danger">*</span></label>
+                            <input type="text" name="guardian_name" class="form-control" required>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-bold">رقم الهاتف <span class="text-danger">*</span></label>
+                            <input type="text" name="guardian_phone" class="form-control" required placeholder="77XXXXXXX">
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-bold">سبب الاستدعاء / التواصل</label>
+                            <select name="reason" class="form-select">
+                                {% for code, label in reason_choices %}
+                                <option value="{{ code }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-bold">موعد الاستدعاء (إن وجد)</label>
+                            <input type="date" name="summons_date" class="form-control">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-bold">الملخص ونتيجة الحضور <span class="text-danger">*</span></label>
+                        <textarea name="summary" class="form-control" rows="3" required placeholder="ملخص المكالمة أو محضر الاستدعاء..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university btn-sm">حفظ السجل</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

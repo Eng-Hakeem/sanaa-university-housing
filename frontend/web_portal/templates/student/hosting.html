@@ -1,0 +1,124 @@
+{% extends 'base/base.html' %}
+
+{% block title %}استضافة زميل في الغرفة - بوابة الطالب{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <h4 class="page-title"><i class="bi bi-people-fill text-success"></i> استضافة ضيف</h4>
+    <a href="{% url 'student_portal_operations' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-grid me-1"></i> كل خدمات الإقامة
+    </a>
+</div>
+
+{% if p.residency %}
+<!-- موافقات استضافة زملاء الغرفة الواردة لك -->
+{% for hc in p.pending_hosting_consents %}
+<div class="alert alert-info border-info shadow-sm p-3 mb-4">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h6 class="fw-bold mb-1"><i class="bi bi-people-fill me-1"></i> طلب موافقة على استضافة زميل في غرفتك ({{ hc.room_number }})</h6>
+            <div class="small">
+                تقدّم زميلك <strong>{{ hc.host_student_name }}</strong> بطلب استضافة الطالب
+                <strong>{{ hc.guest_full_name }}</strong> (<code>{{ hc.guest_university_id }}</code>) — المبرر: {{ hc.justification }}
+            </div>
+        </div>
+        <div class="d-flex gap-2">
+            <form method="POST" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="hosting_consent">
+                <input type="hidden" name="approval_id" value="{{ hc.id }}">
+                <input type="hidden" name="decision" value="APPROVED">
+                <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check2"></i> موافق</button>
+            </form>
+            <form method="POST" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="hosting_consent">
+                <input type="hidden" name="approval_id" value="{{ hc.id }}">
+                <input type="hidden" name="decision" value="REJECTED">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x"></i> غير موافق</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card-custom p-4">
+            <h5 class="fw-bold text-success mb-3"><i class="bi bi-person-plus-fill me-1"></i> تقديم طلب استضافة جديد</h5>
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_hosting">
+                <div class="row g-3">
+                    <div class="col-md-7">
+                        <label class="form-label small fw-bold">اسم الضيف الرباعي <span class="text-danger">*</span></label>
+                        <input type="text" name="guest_full_name" class="form-control" placeholder="الاسم الكامل للضيف" required>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small fw-bold">الرقم الجامعي للضيف (سار) <span class="text-danger">*</span></label>
+                        <input type="text" name="guest_university_id" class="form-control font-monospace" placeholder="مثال: 24160019" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">الرقم الوطني <span class="text-danger">*</span></label>
+                        <input type="text" name="guest_national_id" class="form-control font-monospace" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">هاتف الضيف <span class="text-danger">*</span></label>
+                        <input type="tel" name="guest_phone" class="form-control font-monospace" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-bold">المحافظة <span class="text-danger">*</span></label>
+                        <input type="text" name="guest_governorate" class="form-control" value="تعز" required>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">مبررات وأسباب الاستضافة <span class="text-danger">*</span></label>
+                        <textarea name="justification" class="form-control" rows="2" placeholder="اشرح سبب وفترة الاستضافة المطلوبة..." required></textarea>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-university w-100 py-2">
+                            <i class="bi bi-send-check me-1"></i> إرسال طلب الاستضافة
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card-custom p-4 h-100">
+            <h5 class="fw-bold mb-3"><i class="bi bi-clock-history text-success me-1"></i> سجل طلبات الاستضافة</h5>
+            {% for hr in p.hosting_requests %}
+            <div class="p-3 border rounded-3 mb-2 bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <div class="fw-bold">{{ hr.guest_full_name }} (<code>{{ hr.guest_university_id }}</code>)</div>
+                    {% if hr.justification %}<div class="small text-muted">{{ hr.justification }}</div>{% endif %}
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-info-subtle text-dark border">{{ hr.status_display }}</span>
+                    {% if hr.status == 'PENDING_RESIDENTS' or hr.status == 'PENDING_ADMIN' %}
+                    <form method="POST" class="d-inline" data-hci-confirm="هل تريد سحب طلب الاستضافة المعلق؟">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="cancel_hosting">
+                        <input type="hidden" name="hosting_id" value="{{ hr.id }}">
+                        <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size: 11.5px;">سحب</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="text-center text-muted py-5 small">
+                <i class="bi bi-people fs-2 d-block mb-2 opacity-50"></i>
+                لا توجد طلبات استضافة مسجلة حالياً.
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card-custom p-5 text-center">
+    <i class="bi bi-house-lock fs-1 text-muted d-block mb-2"></i>
+    <h5 class="fw-bold">متاح للطلاب المسكنين فقط</h5>
+    <a href="{% url 'student_portal_dashboard' %}" class="btn btn-university btn-sm mt-2">العودة للرئيسية</a>
+</div>
+{% endif %}
+{% endblock %}

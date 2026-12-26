@@ -1,0 +1,435 @@
+{% extends 'base/base.html' %}
+
+{% block title %}إدارة الأعوام السكنية ونوافذ التقديم والتجديد - سكن جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <div>
+        <h4 class="page-title"><i class="bi bi-calendar3 text-success"></i> إدارة الأعوام السكنية وفصل فترات التقديم والتجديد</h4>
+    </div>
+    <button type="button" class="btn btn-university btn-sm" data-bs-toggle="modal" data-bs-target="#createYearModal">
+        <i class="bi bi-calendar-plus"></i> إنشاء عام سكني جديد
+    </button>
+</div>
+
+<!-- بطاقة توضيح القواعد الحاكمة لدورة العام ونوافذ التقديم -->
+<div class="card-custom p-4 mb-4 border-start border-4 border-warning">
+    <div class="d-flex align-items-start gap-3">
+        <div class="kpi-icon-box bg-warning-subtle text-warning">
+            <i class="bi bi-shield-lock-fill"></i>
+        </div>
+        <div>
+            <h6 class="fw-bold text-dark mb-1">قواعد دورة حياة العام السكني ونوافذ التقديم:</h6>
+            <div class="row g-2 mt-2" style="font-size: 13px;">
+                <div class="col-md-4">
+                    <div class="p-2 bg-light border rounded h-100">
+                        <strong class="text-success d-block"><i class="bi bi-calendar-range me-1"></i> 1. دورة العام السكني الكلية:</strong>
+                        <small class="text-muted">تبدأ ببداية العام وتستمر للتشغيل والتسكين حتى نهاية السنة، ثم يُقفل العام بالكامل ويتحول إلى <strong>«للقراءة فقط»</strong>.</small>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-2 bg-light border rounded h-100">
+                        <strong class="text-primary d-block"><i class="bi bi-person-plus me-1"></i> 2. نافذة تقديم المستجدين:</strong>
+                        <small class="text-muted">تفتح وتغلق بصورة مستقلة بانتهاء مهلة المستجدين دون إغلاق العام السكني، وتُزامن تلقائياً مع جدول فترات التقديم.</small>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="p-2 bg-light border rounded h-100">
+                        <strong class="text-danger d-block"><i class="bi bi-arrow-repeat me-1"></i> 3. نافذة تجديد القدامى:</strong>
+                        <small class="text-muted">مسار سنوي مستقل تماماً له مهلة وحصة مقاعد خاصة، دون ترحيل تلقائي عشوائي ودون المساس بأرشيف العام السابق.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- جدول الأعوام السكنية -->
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-calendar3"></i> سجل الأعوام السكنية والتحكم في نوافذ التقديم</h5>
+        <span class="badge bg-success">{{ years.count }} أعوام مسجلة</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>العام السكني</th>
+                    <th>حالة العام الكلية</th>
+                    <th>نافذة تقديم المستجدين</th>
+                    <th>نافذة تجديد القدامى</th>
+                    <th>تسعيرة رسوم العام (ر.ي)</th>
+                    <th>فترة العام التشغيلية</th>
+                    <th>البطاقة الرقمية</th>
+                    <th class="text-center">إجراءات الإدارة وحصص الفروع</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for y in years %}
+                <tr>
+                    <td class="fw-bold text-success">
+                        <i class="bi bi-calendar-event text-warning me-1"></i> {{ y.name }}
+                    </td>
+                    <td>
+                        {% if y.status == 'OPEN' %}
+                        <span class="badge bg-success"><i class="bi bi-check2-circle"></i> مفتوح ونشط تشغيلياً</span>
+                        {% elif y.status == 'CLOSED' %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-lock-fill"></i> مغلق (للقراءة فقط)</span>
+                        {% elif y.status == 'DRAFT' %}
+                        <span class="badge bg-warning text-dark"><i class="bi bi-pencil"></i> مسودة</span>
+                        {% else %}
+                        <span class="badge bg-secondary"><i class="bi bi-archive-fill"></i> مؤرشف تاريخياً</span>
+                        {% endif %}
+                    </td>
+
+                    <!-- نافذة المستجدين -->
+                    <td>
+                        <div class="d-flex align-items-center justify-content-between p-2 rounded bg-light border gap-2">
+                            <div>
+                                {% if y.freshmen_window_state == 'OPEN_NOW' %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-door-open-fill"></i> مفتوحة للاستقبال</span>
+                                {% elif y.freshmen_window_state == 'SCHEDULED' %}
+                                <span class="badge bg-info-subtle text-info border border-info-subtle"><i class="bi bi-calendar-check"></i> مفعّلة (تبدأ {{ y.freshmen_apply_start|date:"Y/m/d" }})</span>
+                                {% elif y.freshmen_window_state == 'EXPIRED' %}
+                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle"><i class="bi bi-calendar-x"></i> انتهت المهلة</span>
+                                {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary"><i class="bi bi-door-closed-fill"></i> مغلقة</span>
+                                {% endif %}
+                                <div class="text-muted mt-1" style="font-size: 11px;">{{ y.freshmen_apply_start|date:"Y/m/d"|default:"--" }} ➔ {{ y.freshmen_apply_end|date:"Y/m/d"|default:"--" }}</div>
+                            </div>
+                            {% if y.status == 'OPEN' %}
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="year_id" value="{{ y.id }}">
+                                <input type="hidden" name="action" value="toggle_freshmen_portal">
+                                <button type="submit" class="btn btn-sm {% if y.freshmen_portal_open %}btn-outline-danger{% else %}btn-outline-success{% endif %} py-0 px-2" style="font-size: 11px;">
+                                    {% if y.freshmen_portal_open %}إغلاق{% else %}فتح{% endif %}
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+
+                    <!-- نافذة تجديد القدامى -->
+                    <td>
+                        <div class="d-flex align-items-center justify-content-between p-2 rounded bg-light border gap-2">
+                            <div>
+                                {% if y.renewal_window_state == 'OPEN_NOW' %}
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="bi bi-arrow-repeat"></i> مفتوحة للتجديد</span>
+                                {% elif y.renewal_window_state == 'SCHEDULED' %}
+                                <span class="badge bg-info-subtle text-info border border-info-subtle"><i class="bi bi-calendar-check"></i> مفعّلة (تبدأ {{ y.renewal_start|date:"Y/m/d" }})</span>
+                                {% elif y.renewal_window_state == 'EXPIRED' %}
+                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle"><i class="bi bi-calendar-x"></i> انتهت المهلة</span>
+                                {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary"><i class="bi bi-door-closed-fill"></i> مغلقة</span>
+                                {% endif %}
+                                <div class="text-muted mt-1" style="font-size: 11px;">{{ y.renewal_start|date:"Y/m/d"|default:"--" }} ➔ {{ y.renewal_end|date:"Y/m/d"|default:"--" }}</div>
+                            </div>
+                            {% if y.status == 'OPEN' %}
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="year_id" value="{{ y.id }}">
+                                <input type="hidden" name="action" value="toggle_renewal_portal">
+                                <button type="submit" class="btn btn-sm {% if y.renewal_portal_open %}btn-outline-danger{% else %}btn-outline-primary{% endif %} py-0 px-2" style="font-size: 11px;">
+                                    {% if y.renewal_portal_open %}إغلاق{% else %}فتح{% endif %}
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+
+                    <td class="small">
+                        <div><span class="text-muted">مستجد:</span> <strong class="text-success">{{ y.freshmen_fee_amount }}</strong></div>
+                        <div><span class="text-muted">تجديد:</span> <strong class="text-primary">{{ y.renewal_fee_amount }}</strong></div>
+                    </td>
+
+                    <td class="small text-nowrap">{{ y.start_date|date:"Y/m/d" }} إلى {{ y.end_date|date:"Y/m/d" }}</td>
+
+                    <td>
+                        <div class="d-flex align-items-center justify-content-between p-2 rounded bg-light border gap-2">
+                            {% if y.digital_card_enabled %}
+                            <span class="badge bg-success"><i class="bi bi-qr-code"></i> مفعلة رسمياً</span>
+                            {% else %}
+                            <span class="badge bg-secondary">الورقية فقط</span>
+                            {% endif %}
+                            {% if not y.is_read_only %}
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="year_id" value="{{ y.id }}">
+                                <input type="hidden" name="action" value="toggle_digital_card">
+                                <button type="submit" class="btn btn-sm btn-outline-dark py-0 px-2" style="font-size: 11px;">
+                                    {% if y.digital_card_enabled %}إيقاف{% else %}تفعيل{% endif %}
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+
+                    <td class="text-center">
+                        <div class="d-flex justify-content-center gap-1 flex-wrap">
+                            {% if not y.is_read_only %}
+                            <button type="button" class="btn btn-sm btn-outline-success" data-bs-toggle="modal" data-bs-target="#editYearDatesModal{{ y.id }}" title="تعديل مواعيد العام ورسوم التسكين والتجديد">
+                                <i class="bi bi-calendar-week"></i> المواعيد والرسوم
+                            </button>
+                            {% endif %}
+                            {% if y.branch_configs.all %}
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#branchCfgModal{{ y.id }}" title="حصص ورسوم الفروع وسياسة ولي الأمر">
+                                <i class="bi bi-sliders"></i> حصص ورسوم الفروع
+                            </button>
+                            {% endif %}
+                            {% if y.status != 'OPEN' and y.status != 'ARCHIVED' %}
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="year_id" value="{{ y.id }}">
+                                <input type="hidden" name="action" value="set_open">
+                                <button type="submit" class="btn btn-sm btn-success">
+                                    <i class="bi bi-door-open"></i> فتح العام
+                                </button>
+                            </form>
+                            {% endif %}
+                            {% if y.status == 'OPEN' %}
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="year_id" value="{{ y.id }}">
+                                <input type="hidden" name="action" value="set_closed">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-lock-fill"></i> قفل العام
+                                </button>
+                            </form>
+                            {% endif %}
+                            {% if y.status != 'ARCHIVED' %}
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="year_id" value="{{ y.id }}">
+                                <input type="hidden" name="action" value="set_archived">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="أرشفة تاريخية">
+                                    <i class="bi bi-archive"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- نوافذ تعديل المواعيد وحصص الفروع لكل عام سكني (خارج الجدول لضمان سلامة DOM) -->
+{% for y in years %}
+    {% if not y.is_read_only %}
+    <div class="modal fade" id="editYearDatesModal{{ y.id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="edit_year_dates">
+                    <input type="hidden" name="year_id" value="{{ y.id }}">
+                    <div class="modal-header bg-success text-white">
+                        <h6 class="modal-title fw-bold"><i class="bi bi-calendar-week me-1"></i> تعديل مواعيد ورسوم التسكين للعام ({{ y.name }})</h6>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">رسوم تسكين المستجدين للعام (ر.ي) <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" min="0" name="freshmen_fee_amount" class="form-control border-success" value="{{ y.freshmen_fee_amount }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">رسوم تجديد القدامى للعام (ر.ي) <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" min="0" name="renewal_fee_amount" class="form-control border-primary" value="{{ y.renewal_fee_amount }}" required>
+                            </div>
+                            <div class="col-12">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="sync_branch_fees" id="syncFeesChk{{ y.id }}" checked>
+                                    <label class="form-check-label small fw-bold" for="syncFeesChk{{ y.id }}">تعميم هذه الرسوم على جميع فروع العام ({{ y.name }})؛ لن تتأثر الحوافظ الصادرة سابقاً</label>
+                                </div>
+                            </div>
+                            <div class="col-12"><hr class="my-1"></div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">بداية العام السكني <span class="text-danger">*</span></label>
+                                <input type="date" name="start_date" class="form-control" value="{{ y.start_date|date:'Y-m-d' }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">نهاية العام السكني <span class="text-danger">*</span></label>
+                                <input type="date" name="end_date" class="form-control" value="{{ y.end_date|date:'Y-m-d' }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">بداية تقديم المستجدين</label>
+                                <input type="date" name="freshmen_apply_start" class="form-control" value="{{ y.freshmen_apply_start|date:'Y-m-d' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">نهاية تقديم المستجدين</label>
+                                <input type="date" name="freshmen_apply_end" class="form-control" value="{{ y.freshmen_apply_end|date:'Y-m-d' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">بداية تجديد القدامى</label>
+                                <input type="date" name="renewal_start" class="form-control" value="{{ y.renewal_start|date:'Y-m-d' }}">
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">نهاية تجديد القدامى</label>
+                                <input type="date" name="renewal_end" class="form-control" value="{{ y.renewal_end|date:'Y-m-d' }}">
+                            </div>
+                        </div>
+                        <div class="alert alert-info small mt-3 mb-0 py-2">
+                            <i class="bi bi-arrow-repeat me-1"></i> حفظ التعديلات ينشئ أو يحدّث الفترتين الرئيسيتين تلقائياً في صفحة «فترات ونوافذ التقديم».
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                        <button type="submit" class="btn btn-university btn-sm"><i class="bi bi-check2-circle"></i> حفظ ومزامنة المواعيد</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if y.branch_configs.all %}
+    <div class="modal fade" id="branchCfgModal{{ y.id }}" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-dark text-white">
+                    <h6 class="modal-title fw-bold">حصص ورسوم الفروع وسياسة ولي الأمر والوكيل ({{ y.name }})</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    {% for cfg in y.branch_configs.all %}
+                    <form method="POST" class="border rounded p-3 mb-3 bg-light">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_branch_config">
+                        <input type="hidden" name="config_id" value="{{ cfg.id }}">
+                        <div class="fw-bold text-success mb-2">{{ cfg.branch.name }}</div>
+                        <div class="row g-2 align-items-end">
+                            <div class="col-6 col-md-2">
+                                <label class="form-label small fw-bold">السعة الكلية</label>
+                                <input type="number" name="total_capacity" class="form-control form-control-sm" value="{{ cfg.total_capacity }}" {% if y.is_read_only %}disabled{% endif %}>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label small fw-bold">حصة المستجدين</label>
+                                <input type="number" name="freshmen_capacity" class="form-control form-control-sm" value="{{ cfg.freshmen_capacity }}" {% if y.is_read_only %}disabled{% endif %}>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label small fw-bold">حصة التجديد</label>
+                                <input type="number" name="renewal_capacity" class="form-control form-control-sm" value="{{ cfg.renewal_capacity }}" {% if y.is_read_only %}disabled{% endif %}>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label small fw-bold text-success">رسوم المستجد (ر.ي)</label>
+                                <input type="number" step="0.01" min="0" name="freshmen_fee_amount" class="form-control form-control-sm" value="{{ cfg.freshmen_fee_amount }}" {% if y.is_read_only %}disabled{% endif %}>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label small fw-bold text-primary">رسوم التجديد (ر.ي)</label>
+                                <input type="number" step="0.01" min="0" name="renewal_fee_amount" class="form-control form-control-sm" value="{{ cfg.renewal_fee_amount }}" {% if y.is_read_only %}disabled{% endif %}>
+                            </div>
+                            <div class="col-6 col-md-2">
+                                <label class="form-label small fw-bold">مهلة الانتظار (ساعة)</label>
+                                <input type="number" name="waitlist_response_hours" class="form-control form-control-sm" value="{{ cfg.waitlist_response_hours }}" {% if y.is_read_only %}disabled{% endif %}>
+                            </div>
+                            <div class="col-md-5 mt-2">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="require_guardian_data" id="req_g_{{ cfg.id }}" {% if cfg.require_guardian_data %}checked{% endif %} {% if cfg.branch.branch_type == 'FEMALE' or y.is_read_only %}disabled{% endif %}>
+                                    {% if cfg.branch.branch_type == 'FEMALE' %}<input type="hidden" name="require_guardian_data" value="on">{% endif %}
+                                    <label class="form-check-label small fw-bold" for="req_g_{{ cfg.id }}">إلزامية بيانات ولي الأمر</label>
+                                </div>
+                            </div>
+                            <div class="col-md-5 mt-2">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="require_proxy_data" id="req_p_{{ cfg.id }}" {% if cfg.require_proxy_data %}checked{% endif %} {% if cfg.branch.branch_type == 'FEMALE' or y.is_read_only %}disabled{% endif %}>
+                                    {% if cfg.branch.branch_type == 'FEMALE' %}<input type="hidden" name="require_proxy_data" value="on">{% endif %}
+                                    <label class="form-check-label small fw-bold" for="req_p_{{ cfg.id }}">إلزامية الوكيل الشرعي (إجباري للطالبات)</label>
+                                </div>
+                            </div>
+                            {% if not y.is_read_only %}
+                            <div class="col-md-2 mt-2 text-end">
+                                <button type="submit" class="btn btn-sm btn-university w-100">حفظ</button>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </form>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+{% endfor %}
+
+<!-- Modal إنشاء عام سكني جديد -->
+<div class="modal fade" id="createYearModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-calendar-plus me-2"></i> إنشاء وتحديد عام سكني جديد</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_year">
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">اسم العام السكني الجديد</label>
+                            <input type="text" name="name" class="form-control" placeholder="مثال: 2027/2028م" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">حالة العام الأولية</label>
+                            <select name="status" class="form-select" required>
+                                <option value="DRAFT">مسودة (تجهيز وإعداد)</option>
+                                <option value="OPEN">مفتوح للتقديم والتشغيل فوراً</option>
+                                <option value="CLOSED">مغلق (للقراءة فقط)</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">تاريخ بداية العام السكني</label>
+                            <input type="date" name="start_date" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">تاريخ نهاية العام السكني</label>
+                            <input type="date" name="end_date" class="form-control" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-success">رسوم تسكين المستجدين للعام (ر.ي)</label>
+                            <input type="number" step="0.01" min="0" name="freshmen_fee_amount" class="form-control" value="45000.00" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold text-primary">رسوم تجديد القدامى للعام (ر.ي)</label>
+                            <input type="number" step="0.01" min="0" name="renewal_fee_amount" class="form-control" value="35000.00" required>
+                        </div>
+
+                        <div class="col-12 border-top pt-3 mt-3">
+                            <h6 class="fw-bold text-success mb-2"><i class="bi bi-clock-history me-1"></i> فترات التقديم المستقلة (تُنشأ تلقائياً في شاشة فترات التقديم)</h6>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">بداية تقديم المستجدين</label>
+                            <input type="date" name="freshmen_apply_start" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">نهاية تقديم المستجدين</label>
+                            <input type="date" name="freshmen_apply_end" class="form-control">
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">بداية تجديد القدامى</label>
+                            <input type="date" name="renewal_start" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">نهاية تجديد القدامى</label>
+                            <input type="date" name="renewal_end" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university btn-sm px-4">
+                        <i class="bi bi-check2-circle"></i> إنشاء العام السكني
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

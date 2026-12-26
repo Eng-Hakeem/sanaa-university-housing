@@ -1,0 +1,81 @@
+{% extends 'base/base.html' %}
+
+{% block title %}بطاقات السكن - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-card-heading text-success"></i> بطاقات السكن</h4>
+    </div>
+    <a href="{% url 'card_themes' %}" class="btn btn-outline-success btn-sm">
+        <i class="bi bi-palette"></i> تخصيص ثيم البطاقة
+    </a>
+</div>
+
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-card-list"></i> سجل البطاقات الصادرة</h5>
+        <span class="badge bg-success">{{ cards.count }} بطاقة</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>رقم البطاقة</th>
+                    <th>الطالب</th>
+                    <th>الموقع</th>
+                    <th>الطباعة</th>
+                    <th>الحالة</th>
+                    <th class="text-center">إجراء</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in cards %}
+                <tr>
+                    <td class="fw-bold font-monospace text-success text-nowrap">{{ c.card_number }}</td>
+                    <td>
+                        <div class="fw-bold">{{ c.residency.student_name }}</div>
+                        <small class="text-muted font-monospace">{{ c.residency.student_university_id }}</small>
+                    </td>
+                    <td class="small">{{ c.residency.building.name }} — غرفة {{ c.residency.room.room_number }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ c.print_count }}</span></td>
+                    <td>
+                        <span class="badge {% if c.status == 'ACTIVE' %}bg-success{% elif c.status == 'LOST' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                            {{ c.get_status_display }}
+                        </span>
+                    </td>
+                    <td class="text-center text-nowrap">
+                        <div class="d-flex justify-content-center gap-1 flex-wrap">
+                            <a href="{% url 'print_housing_card' c.id %}" class="btn btn-sm btn-university">
+                                <i class="bi bi-printer"></i> طباعة
+                            </a>
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="card_id" value="{{ c.id }}">
+                                <input type="hidden" name="action" value="reprint">
+                                <button type="submit" class="btn btn-sm btn-outline-success" title="إعادة طباعة">
+                                    <i class="bi bi-arrow-repeat"></i>
+                                </button>
+                            </form>
+                            {% if c.status == 'ACTIVE' %}
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="card_id" value="{{ c.id }}">
+                                <input type="hidden" name="action" value="reissue_lost">
+                                <input type="hidden" name="reason" value="بلاغ فقدان وإصدار بدل فاقد">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="بدل فاقد">
+                                    <i class="bi bi-exclamation-diamond"></i> بدل فاقد
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center py-4 text-muted">لا توجد بطاقات سكن صادرة حالياً.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,160 @@
+{% extends 'base/base.html' %}
+
+{% block title %}إخلاء الطرف واستلام العهد - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <div>
+        <h4 class="page-title"><i class="bi bi-clipboard2-check-fill text-success"></i> إخلاء الطرف واستلام العهد وتحرير الأسرة</h4>
+    </div>
+    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+        سندات الإخلاء المنجزة: {{ clearances|length }}
+    </span>
+</div>
+
+<div class="row g-4">
+    <!-- نموذج تنفيذ إخلاء طرف جديد -->
+    <div class="col-lg-5">
+        <div class="card-custom">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-file-earmark-check-fill"></i> اعتماد معاملة إخلاء طرف جديدة</h5>
+            </div>
+            <div class="p-4">
+                <form method="POST">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">اختر المقيم المراد إخلاء طرفه <span class="text-danger">*</span></label>
+                        <select name="residency_id" class="form-select" required>
+                            <option value="">-- اختر الطالب المقيم --</option>
+                            {% for item in residencies_info %}
+                            {% with r=item.residency %}
+                            <option value="{{ r.id }}">
+                                {{ r.student_name }} ({{ r.student_university_id }}) — {{ r.building.name }} غرفة {{ r.room.room_number }}
+                                {% if not item.fines_clear %}[غرامات غير مسواة: {{ item.unsettled_count }}]{% endif %}
+                                {% if not item.custody_clear %}[عهد معلقة: {{ item.unreturned_custody_count }}]{% endif %}
+                            </option>
+                            {% endwith %}
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">نوع إخلاء الطرف</label>
+                        <select name="eviction_type" class="form-select">
+                            {% for code, label in eviction_types %}
+                            <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="p-3 rounded-3 border bg-light mb-3">
+                        <div class="fw-bold small text-dark mb-2">قائمة الفحص الميداني الإلزامية:</div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="checkbox" name="keys_returned" id="chkKeysReturned" checked>
+                            <label class="form-check-label small fw-bold" for="chkKeysReturned">
+                                تم استلام مفاتيح الغرفة والدولاب كاملةً
+                            </label>
+                        </div>
+                        <div class="form-check mb-1">
+                            <input class="form-check-input" type="checkbox" name="custody_intact" id="chkCustodyIntact" checked>
+                            <label class="form-check-label small fw-bold" for="chkCustodyIntact">
+                                تم فحص الغرفة والأثاث والعهد والتأكد من سلامتها
+                            </label>
+                        </div>
+                        <div class="small text-muted mt-2">
+                            <i class="bi bi-shield-check text-success me-1"></i> يتحقق النظام آلياً من قاعدة البيانات لعدم وجود غرامات غير مسواة أو عهد مسجلة باسم الطالب قبل الاعتماد.
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">ملاحظات الفحص والجرد الميداني</label>
+                        <textarea name="inspection_notes" class="form-control" rows="2" placeholder="حالة الغرفة والموجودات عند التسليم..."></textarea>
+                    </div>
+
+                    {% if can_approve_exception %}
+                    <div class="p-3 rounded-3 border border-warning-subtle bg-warning-subtle bg-opacity-25 mb-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="has_exception" id="chkEvictException" onchange="document.getElementById('evictExceptionBox').classList.toggle('d-none', !this.checked)">
+                            <label class="form-check-label small fw-bold text-dark" for="chkEvictException">
+                                اعتماد إخلاء الطرف باستثناء إداري مسبب (مدير الفرع / الإدارة العليا)
+                            </label>
+                        </div>
+                        <div id="evictExceptionBox" class="mt-2 d-none">
+                            <input type="text" name="exception_reason" class="form-control form-control-sm" placeholder="اذكر سبب الاستثناء والمرجع الإداري...">
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <button type="submit" class="btn btn-university w-100">
+                        <i class="bi bi-check2-circle"></i> اعتماد إخلاء الطرف وتحرير السرير
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- سجل سندات إخلاء الطرف الصادرة -->
+    <div class="col-lg-7">
+        <div class="card-custom">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-journal-check"></i> سجل سندات إخلاء الطرف المعتمدة</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>رقم السند</th>
+                            <th>الطالب والموقع المخلى</th>
+                            <th>بنود الفحص</th>
+                            <th>المفتش والتاريخ</th>
+                            <th class="text-center">سند رسمي</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in clearances %}
+                        <tr>
+                            <td>
+                                <code class="fw-bold text-success">{{ c.certificate_number }}</code>
+                                <div class="small text-muted">{{ c.get_eviction_type_display }}</div>
+                            </td>
+                            <td>
+                                <div class="fw-bold">{{ c.student_name }}</div>
+                                <div class="small text-muted">
+                                    <code>{{ c.student_university_id }}</code> — {{ c.residency.building.name }} غرفة ({{ c.residency.room.room_number }})
+                                </div>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-wrap gap-1">
+                                    <span class="badge {% if c.keys_returned %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">المفاتيح</span>
+                                    <span class="badge {% if c.custody_intact %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">العهد</span>
+                                    <span class="badge {% if c.fines_settled %}bg-success-subtle text-success{% else %}bg-danger-subtle text-danger{% endif %}">الذمة المالية</span>
+                                    {% if c.has_exception %}
+                                    <span class="badge bg-warning text-dark" title="{{ c.exception_reason }}">باستثناء موثق</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                            <td>
+                                <div class="small fw-bold">{% if c.inspector %}{{ c.inspector.get_full_name|default:c.inspector.username }}{% else %}-{% endif %}</div>
+                                <div class="small text-muted">{{ c.cleared_at|date:"Y/m/d H:i" }}</div>
+                            </td>
+                            <td class="text-center">
+                                <a href="{% url 'document_generator' %}?type=clearance&res_id={{ c.residency_id }}" class="btn btn-sm btn-outline-success">
+                                    <i class="bi bi-printer"></i> طباعة
+                                </a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center py-5 text-muted">
+                                <i class="bi bi-clipboard2-x fs-2 d-block mb-2 opacity-50"></i>
+                                لا توجد معاملات إخلاء طرف مسجلة حتى الآن.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

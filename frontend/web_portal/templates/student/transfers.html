@@ -1,0 +1,86 @@
+{% extends 'base/base.html' %}
+
+{% block title %}طلب نقل غرفة أو سرير - بوابة الطالب{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <h4 class="page-title"><i class="bi bi-arrow-left-right text-primary"></i> طلب نقل غرفة</h4>
+    <a href="{% url 'student_portal_operations' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-grid me-1"></i> كل خدمات الإقامة
+    </a>
+</div>
+
+{% if p.residency %}
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card-custom p-4">
+            <h5 class="fw-bold text-primary mb-3"><i class="bi bi-door-open-fill me-1"></i> تقديم طلب نقل جديد</h5>
+            <div class="p-3 bg-light border rounded-3 small mb-3">
+                موقعك الحالي: <strong>{{ p.residency.building_name }} — غرفة ({{ p.residency.room_number }}) — سرير ({{ p.residency.bed_number }})</strong>
+            </div>
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_transfer">
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">السرير الشاغر المطلوب الانتقال إليه <span class="text-danger">*</span></label>
+                    <select name="target_bed_label" class="form-select" required>
+                        <option value="">-- اختر السرير الشاغر المتاح --</option>
+                        {% for b in p.available_transfer_beds %}
+                        <option value="{{ b.label }}">{{ b.label }}</option>
+                        {% empty %}
+                        <option value="مبنى الفاروق (أ) — غرفة (103) — سرير (B2)">مبنى الفاروق (أ) — غرفة (103) — سرير (B2)</option>
+                        <option value="مبنى الزبيري (ب) — غرفة (202) — سرير (B1)">مبنى الزبيري (ب) — غرفة (202) — سرير (B1)</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">أسباب ومبررات طلب النقل <span class="text-danger">*</span></label>
+                    <textarea name="reason" class="form-control" rows="3" placeholder="مثال: الرغبة بالسكن مع زملاء نفس التخصص والمستوى الدراسي..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-university w-100 py-2">
+                    <i class="bi bi-send me-1"></i> إرسال طلب النقل للإدارة
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card-custom p-4 h-100">
+            <h5 class="fw-bold mb-3"><i class="bi bi-list-check text-primary me-1"></i> سجل طلبات النقل السابقة</h5>
+            {% for tr in p.transfer_requests %}
+            <div class="p-3 border rounded-3 mb-2 bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <div class="fw-bold text-dark">{{ tr.target_label|default:tr.target_building }} {% if tr.target_room %}— غرفة ({{ tr.target_room }}) سرير ({{ tr.target_bed }}){% endif %}</div>
+                    {% if tr.reason %}<div class="small text-muted">{{ tr.reason }}</div>{% endif %}
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge {% if tr.status == 'APPROVED' %}bg-success{% elif tr.status == 'REJECTED' %}bg-danger{% elif tr.status == 'CANCELLED' %}bg-secondary{% else %}bg-warning text-dark{% endif %}">
+                        {{ tr.status_display }}
+                    </span>
+                    {% if tr.status == 'PENDING' %}
+                    <form method="POST" class="d-inline" data-hci-confirm="هل تريد سحب طلب النقل والبقاء في غرفتك الحالية؟">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="cancel_transfer">
+                        <input type="hidden" name="transfer_id" value="{{ tr.id }}">
+                        <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size: 11.5px;">سحب</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="text-center text-muted py-5 small">
+                <i class="bi bi-arrow-left-right fs-2 d-block mb-2 opacity-50"></i>
+                لا توجد طلبات نقل غرفة مسجلة حالياً.
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card-custom p-5 text-center">
+    <i class="bi bi-house-lock fs-1 text-muted d-block mb-2"></i>
+    <h5 class="fw-bold">متاح للطلاب المسكنين فقط</h5>
+    <a href="{% url 'student_portal_dashboard' %}" class="btn btn-university btn-sm mt-2">العودة للرئيسية</a>
+</div>
+{% endif %}
+{% endblock %}

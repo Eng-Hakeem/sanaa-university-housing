@@ -1,0 +1,162 @@
+{% extends 'base/base.html' %}
+
+{% block title %}طلبات التسكين والتدقيق - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <div>
+        <h4 class="page-title"><i class="bi bi-person-lines-fill text-success"></i> طلبات التسكين <span class="badge bg-success-subtle text-success border fs-6 ms-1">{{ total_filtered_count }}</span></h4>
+        
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        {% if perms.can_create_application %}
+        <a href="{% url 'create_application' %}" class="btn btn-university btn-sm">
+            <i class="bi bi-person-plus"></i> تقديم حضوري جديد
+        </a>
+        {% endif %}
+        {% if perms.can_merit %}
+        <a href="{% url 'run_merit_ranking' %}" class="btn btn-gold btn-sm">
+            <i class="bi bi-calculator"></i> محرك المفاضلة الآلية
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- شريط البحث والتصفية المتقدم -->
+<div class="card-custom p-3 mb-4">
+    <form method="GET" class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small fw-bold mb-1">بحث بالاسم / الجامعي / رقم الطلب</label>
+            <input type="text" name="q" class="form-control form-control-sm" value="{{ search_q }}" placeholder="ابحث هنا...">
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small fw-bold mb-1">الفرع السكني</label>
+            <select name="branch" class="form-select form-select-sm">
+                <option value="">كل الفروع المخولة</option>
+                {% for b in branches %}
+                <option value="{{ b.id }}" {% if selected_branch == b.id|stringformat:"s" %}selected{% endif %}>{{ b.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-bold mb-1">نوع الطلب</label>
+            <select name="type" class="form-select form-select-sm">
+                <option value="">كل الأنواع</option>
+                {% for code, label in type_choices %}
+                <option value="{{ code }}" {% if selected_type == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-bold mb-1">الحالة الإجرائية</label>
+            <select name="status" class="form-select form-select-sm">
+                <option value="">كل الحالات</option>
+                {% for code, label in status_choices %}
+                <option value="{{ code }}" {% if selected_status == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-1">
+            <button type="submit" class="btn btn-university btn-sm flex-grow-1">
+                <i class="bi bi-funnel"></i> تصفية
+            </button>
+            <a href="{% url 'applications_list' %}" class="btn btn-outline-secondary btn-sm" title="إعادة ضبط">
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- جدول الطلبات -->
+<div class="card-custom">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>رقم الطلب</th>
+                    <th>الطالب / الرقم الجامعي</th>
+                    <th>النوع والفرع</th>
+                    <th>الكلية والنظام</th>
+                    <th>المحافظة والمعدل</th>
+                    <th>نقاط المفاضلة</th>
+                    <th>الحالة الإجرائية</th>
+                    <th class="text-center">التدقيق</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in applications %}
+                <tr>
+                    <td><code class="fw-bold text-dark">{{ app.application_number }}</code></td>
+                    <td>
+                        <div class="fw-bold">{{ app.student_name }}</div>
+                        <div class="small text-muted"><code>{{ app.student_university_id }}</code></div>
+                    </td>
+                    <td>
+                        <span class="badge bg-light text-dark border mb-1">{{ app.get_application_type_display }}</span>
+                        <div class="small text-muted">{{ app.branch.name }}</div>
+                    </td>
+                    <td>
+                        <div class="small fw-bold">{{ app.college }}</div>
+                        <div class="small text-muted">
+                            {% if app.study_system == 'GENERAL' %}نظام عام{% else %}نظام موازي{% endif %} • {{ app.level }}
+                        </div>
+                    </td>
+                    <td>
+                        <div class="small fw-bold">{{ app.governorate }}</div>
+                        <div class="small text-success fw-bold">{{ app.gpa }}%</div>
+                    </td>
+                    <td>
+                        {% if app.merit_score > 0 %}
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle fw-bold">{{ app.merit_score }} نقطة</span>
+                        {% else %}
+                        <span class="text-muted small">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if app.status == 'FINAL_APPROVED' or app.status == 'BED_ALLOCATED' %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">{{ app.get_status_display }}</span>
+                        {% elif app.status == 'REJECTED' or app.status == 'INELIGIBLE' %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ app.get_status_display }}</span>
+                        {% elif app.status == 'REVIEW_REQUIRED' or app.status == 'DOCS_RETURNED' %}
+                        <span class="badge bg-warning text-dark">{{ app.get_status_display }}</span>
+                        {% elif app.status == 'MERIT_APPROVED' or app.status == 'DOCS_VERIFIED' %}
+                        <span class="badge bg-info-subtle text-info border border-info-subtle">{{ app.get_status_display }}</span>
+                        {% elif app.status == 'CANCELLED' or app.status == 'EXPIRED' %}
+                        <span class="badge bg-secondary-subtle text-secondary">{{ app.get_status_display }}</span>
+                        {% else %}
+                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle">{{ app.get_status_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        <a href="{% url 'application_detail' app.id %}" class="btn btn-sm btn-outline-success">
+                            <i class="bi bi-eye"></i> تدقيق
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" class="text-center py-5 text-muted">
+                        <i class="bi bi-inbox fs-2 d-block mb-2 opacity-50"></i>
+                        لا توجد طلبات تسكين مطابقة لمعايير التصفية الحالية.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if applications.paginator.num_pages > 1 %}
+    <div class="p-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="small text-muted">صفحة {{ applications.number }} من {{ applications.paginator.num_pages }} (إجمالي {{ total_filtered_count }} طلب)</span>
+        <div class="btn-group btn-group-sm">
+            {% if applications.has_previous %}
+            <a href="?q={{ search_q }}&branch={{ selected_branch }}&type={{ selected_type }}&status={{ selected_status }}&page={{ applications.previous_page_number }}" class="btn btn-outline-secondary">السابق</a>
+            {% endif %}
+            {% if applications.has_next %}
+            <a href="?q={{ search_q }}&branch={{ selected_branch }}&type={{ selected_type }}&status={{ selected_status }}&page={{ applications.next_page_number }}" class="btn btn-outline-secondary">التالي</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

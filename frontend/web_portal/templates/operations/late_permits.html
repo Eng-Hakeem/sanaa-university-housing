@@ -1,0 +1,188 @@
+{% extends 'base/base.html' %}
+
+{% block title %}تصاريح الدخول المتأخر والتصاريح المؤقتة - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <div>
+        <h4 class="page-title"><i class="bi bi-pass-fill text-success"></i> تصاريح الدخول المتأخر والتصاريح المؤقتة</h4>
+    </div>
+    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+        إجمالي التصاريح: {{ permits|length }}
+    </span>
+</div>
+
+<div class="row g-4">
+    {% if not can_verify_gate or can_approve_permit or can_recommend_permit %}
+    <!-- نموذج تسجيل تصريح جديد -->
+    <div class="col-lg-4">
+        <div class="card-custom">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-plus-circle-fill"></i> تسجيل طلب تصريح جديد</h5>
+            </div>
+            <div class="p-4">
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">الطالب المقيم النشط <span class="text-danger">*</span></label>
+                        <select name="residency_id" class="form-select" required>
+                            <option value="">-- اختر الطالب المقيم --</option>
+                            {% for r in active_residencies %}
+                            <option value="{{ r.id }}">
+                                {{ r.student_name }} ({{ r.student_university_id }}) — {{ r.building.name }} غرفة {{ r.room.room_number }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">نوع التصريح</label>
+                        <select name="permit_category" class="form-select">
+                            {% for code, label in permit_categories %}
+                            <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">تاريخ التصريح</label>
+                            <input type="date" name="permit_date" class="form-control" value="{{ today|date:'Y-m-d' }}" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">وقت العودة المسموح</label>
+                            <input type="text" name="expected_return_time" class="form-control" value="11:30 م" required>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">سبب التأخر / الدخول المؤقت <span class="text-danger">*</span></label>
+                        <textarea name="reason" class="form-control" rows="2" required placeholder="مثال: محاضرة مسائية / مناوبة سريرية / ظرف طارئ..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-university w-100">
+                        <i class="bi bi-qr-code"></i> إصدار / رفع طلب التصريح
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- جدول التصاريح -->
+    <div class="{% if not can_verify_gate or can_approve_permit or can_recommend_permit %}col-lg-8{% else %}col-12{% endif %}">
+        <div class="card-custom">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-shield-check"></i> سجل التصاريح ورموز التحقق الأمني للبوابة</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>رمز البوابة</th>
+                            <th>الطالب والمبنى</th>
+                            <th>التاريخ والوقت</th>
+                            <th>توصية المشرف</th>
+                            <th>الحالة</th>
+                            <th class="text-center">الإجراء المخول</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in permits %}
+                        <tr>
+                            <td>
+                                <code class="fw-bold text-primary">{{ p.qr_token }}</code>
+                                <div class="small text-muted">{{ p.get_permit_category_display }}</div>
+                            </td>
+                            <td>
+                                <div class="fw-bold">{{ p.student_name }}</div>
+                                <div class="small text-muted"><code>{{ p.student_university_id }}</code> — {{ p.building.name }}</div>
+                                <div class="small text-muted">{{ p.reason|truncatechars:42 }}</div>
+                            </td>
+                            <td>
+                                <div class="fw-bold small">{{ p.permit_date|date:"Y/m/d" }}</div>
+                                <div class="small text-muted">حتى {{ p.expected_return_time }}</div>
+                            </td>
+                            <td>
+                                {% if p.supervisor_review_status == 'RECOMMENDED' %}
+                                <span class="badge bg-success-subtle text-success">موصى بالموافقة</span>
+                                {% elif p.supervisor_review_status == 'NOT_RECOMMENDED' %}
+                                <span class="badge bg-danger-subtle text-danger">غير موصى به</span>
+                                {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary">قيد المراجعة</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if p.status == 'APPROVED' %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle-fill"></i> معتمد للدخول</span>
+                                {% elif p.status == 'USED' %}
+                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="bi bi-door-open-fill"></i> تم الدخول عبر البوابة</span>
+                                {% elif p.status == 'REJECTED' %}
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">مرفوض</span>
+                                {% else %}
+                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle">بانتظار مدير الفرع</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <div class="d-flex justify-content-center gap-1 flex-wrap">
+                                    {% if p.status == 'PENDING' and can_recommend_permit and p.supervisor_review_status == 'PENDING' %}
+                                    <form method="POST" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="recommend">
+                                        <input type="hidden" name="permit_id" value="{{ p.id }}">
+                                        <input type="hidden" name="recommendation" value="RECOMMENDED">
+                                        <button type="submit" class="btn btn-sm btn-outline-info" title="توصية مشرف المبنى">
+                                            <i class="bi bi-hand-thumbs-up"></i> توصية
+                                        </button>
+                                    </form>
+                                    {% endif %}
+
+                                    {% if p.status == 'PENDING' and can_approve_permit %}
+                                    <form method="POST" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="approve">
+                                        <input type="hidden" name="permit_id" value="{{ p.id }}">
+                                        <button type="submit" class="btn btn-sm btn-success">
+                                            <i class="bi bi-check2"></i> اعتماد
+                                        </button>
+                                    </form>
+                                    <form method="POST" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="reject">
+                                        <input type="hidden" name="permit_id" value="{{ p.id }}">
+                                        <input type="hidden" name="reason" value="عدم استيفاء مبرر التأخر">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                                            <i class="bi bi-x"></i> رفض
+                                        </button>
+                                    </form>
+                                    {% endif %}
+
+                                    {% if p.status == 'APPROVED' and can_verify_gate %}
+                                    <form method="POST" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="verify_gate">
+                                        <input type="hidden" name="permit_id" value="{{ p.id }}">
+                                        <button type="submit" class="btn btn-sm btn-primary">
+                                            <i class="bi bi-qr-code-scan"></i> تأكيد دخول البوابة
+                                        </button>
+                                    </form>
+                                    {% endif %}
+
+                                    {% if p.status == 'USED' %}
+                                    <span class="small text-muted">{{ p.used_at|date:"H:i" }}</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i class="bi bi-pass fs-2 d-block mb-2 opacity-50"></i>
+                                لا توجد تصاريح دخول متأخر مسجلة حالياً.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

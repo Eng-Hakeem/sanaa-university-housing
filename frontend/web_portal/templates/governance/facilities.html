@@ -1,0 +1,279 @@
+{% extends 'base/base.html' %}
+
+{% block title %}المرافق والمباني والغرف والأسرة - سكن جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+        <h4 class="fw-bold text-success mb-1">إدارة المرافق والمباني والغرف والأسرة</h4>
+        <p class="text-muted small mb-0">متابعة السعة الاستيعابية الحية وحالات الإشغال والصيانة والشواغر مع توثيق سجل الحالات التاريخي</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        {% if can_edit_facilities %}
+        <button class="btn btn-university btn-sm" data-bs-toggle="modal" data-bs-target="#createBuildingModal">
+            <i class="bi bi-building-add me-1"></i> إضافة مبنى
+        </button>
+        <button class="btn btn-gold btn-sm" data-bs-toggle="modal" data-bs-target="#createRoomModal">
+            <i class="bi bi-door-open me-1"></i> إضافة غرفة وأسرة
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+<!-- إحصائيات الأسرة السريعة ضمن النطاق المخول -->
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card-custom p-3 text-center border-start border-4 border-success">
+            <div class="text-muted small fw-bold">الأسرة المتاحة (الشواغر)</div>
+            <h3 class="fw-bold text-success mt-1 mb-0">{{ available_beds }}</h3>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card-custom p-3 text-center border-start border-4 border-primary">
+            <div class="text-muted small fw-bold">الأسرة المشغولة فعلياً</div>
+            <h3 class="fw-bold text-primary mt-1 mb-0">{{ occupied_beds }}</h3>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card-custom p-3 text-center border-start border-4 border-warning">
+            <div class="text-muted small fw-bold">أسرة صيانة / مستثناة</div>
+            <h3 class="fw-bold text-warning mt-1 mb-0">{{ maintenance_beds }}</h3>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card-custom p-3 text-center border-start border-4 border-dark">
+            <div class="text-muted small fw-bold">إجمالي الطاقة الاستيعابية</div>
+            <h3 class="fw-bold text-dark mt-1 mb-0">{{ total_beds }}</h3>
+        </div>
+    </div>
+</div>
+
+<!-- تصفية حسب الفرع -->
+<div class="card-custom p-3 mb-4">
+    <form method="GET" class="row g-2 align-items-center">
+        <div class="col-md-4">
+            <select name="branch" class="form-select form-select-sm">
+                <option value="">جميع الفروع المخول بها</option>
+                {% for br in branches %}
+                <option value="{{ br.id }}" {% if selected_branch == br.id|stringformat:"s" %}selected{% endif %}>{{ br.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-outline-success btn-sm w-100"><i class="bi bi-funnel me-1"></i> تصفية</button>
+        </div>
+    </form>
+</div>
+
+<!-- قائمة المباني والغرف -->
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-buildings-fill me-2"></i> المباني والغرف والأسرة المعتمدة</h5>
+    </div>
+    <div class="p-3">
+        <div class="row g-4">
+            {% for b in buildings %}
+            <div class="col-md-6">
+                <div class="border rounded-3 p-3 bg-light">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold text-success mb-0">
+                            <i class="bi bi-building me-1"></i> {{ b.name }} ({{ b.code }})
+                        </h6>
+                        <span class="badge bg-secondary">{{ b.branch.name }}</span>
+                    </div>
+                    <small class="text-muted d-block mb-3">مشرف المبنى: {{ b.supervisor.get_full_name|default:"غير معين" }}</small>
+
+                    <div class="table-responsive bg-white border rounded">
+                        <table class="table table-sm table-hover mb-0 align-middle" style="font-size: 12.5px;">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>الغرفة</th>
+                                    <th>الطابق</th>
+                                    <th>الإشغال</th>
+                                    <th>حالة الغرفة</th>
+                                    {% if can_edit_facilities %}<th>تحكم</th>{% endif %}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for r in b.rooms.all %}
+                                <tr>
+                                    <td class="fw-bold">غرفة ({{ r.room_number }})</td>
+                                    <td>{{ r.floor.name }}</td>
+                                    <td>
+                                        <span class="text-primary fw-bold">{{ r.occupied_beds_count }} مشغول</span> /
+                                        <span class="text-success fw-bold">{{ r.free_beds_count }} متاح</span>
+                                    </td>
+                                    <td>
+                                        {% if r.status == 'MAINTENANCE' %}
+                                        <span class="badge bg-warning text-dark">تحت الصيانة</span>
+                                        {% elif r.status == 'CLOSED' %}
+                                        <span class="badge bg-danger">مغلقة</span>
+                                        {% elif r.free_beds_count > 0 %}
+                                        <span class="badge bg-success-subtle text-success">متاحة</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary-subtle text-secondary">مكتملة</span>
+                                        {% endif %}
+                                    </td>
+                                    {% if can_edit_facilities %}
+                                    <td>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" data-bs-toggle="modal" data-bs-target="#roomStatusModal{{ r.id }}" style="font-size: 11px;">
+                                            <i class="bi bi-gear"></i>
+                                        </button>
+
+                                        <div class="modal fade" id="roomStatusModal{{ r.id }}" tabindex="-1" aria-hidden="true">
+                                            <div class="modal-dialog text-start">
+                                                <div class="modal-content">
+                                                    <div class="modal-header bg-dark text-white">
+                                                        <h6 class="modal-title fw-bold">إدارة حالة غرفة ({{ r.room_number }}) وأسرتها</h6>
+                                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                                    </div>
+                                                    <div class="modal-body p-3">
+                                                        <form method="POST" class="border rounded p-3 mb-3 bg-light">
+                                                            {% csrf_token %}
+                                                            <input type="hidden" name="action" value="change_room_status">
+                                                            <input type="hidden" name="room_id" value="{{ r.id }}">
+                                                            <label class="form-label small fw-bold">تغيير حالة الغرفة:</label>
+                                                            <select name="new_status" class="form-select form-select-sm mb-2">
+                                                                {% for code, label in room_status_choices %}
+                                                                <option value="{{ code }}" {% if r.status == code %}selected{% endif %}>{{ label }}</option>
+                                                                {% endfor %}
+                                                            </select>
+                                                            <input type="text" name="reason" class="form-control form-control-sm mb-2" placeholder="سبب التغيير (إلزامي للتوثيق التاريخي)" required>
+                                                            <button type="submit" class="btn btn-sm btn-university w-100">تحديث حالة الغرفة</button>
+                                                        </form>
+
+                                                        <div class="fw-bold small mb-2">الأسرة داخل الغرفة:</div>
+                                                        {% for bed in r.beds.all %}
+                                                        <form method="POST" class="d-flex gap-1 align-items-center mb-2">
+                                                            {% csrf_token %}
+                                                            <input type="hidden" name="action" value="change_bed_status">
+                                                            <input type="hidden" name="bed_id" value="{{ bed.id }}">
+                                                            <span class="badge bg-light text-dark border" style="min-width: 55px;">{{ bed.bed_number }}</span>
+                                                            {% if bed.status == 'OCCUPIED' %}
+                                                            <span class="badge bg-primary flex-grow-1">مشغول بإقامة</span>
+                                                            {% else %}
+                                                            <select name="new_status" class="form-select form-select-sm" style="max-width: 130px;">
+                                                                {% for code, label in bed_status_choices %}
+                                                                <option value="{{ code }}" {% if bed.status == code %}selected{% endif %}>{{ label }}</option>
+                                                                {% endfor %}
+                                                            </select>
+                                                            <input type="text" name="reason" class="form-control form-control-sm" placeholder="السبب" required>
+                                                            <button type="submit" class="btn btn-sm btn-outline-success">حفظ</button>
+                                                            {% endif %}
+                                                        </form>
+                                                        {% endfor %}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    {% endif %}
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="5" class="text-center text-muted py-2">لا توجد غرف مضافة بعد</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12 text-center py-4 text-muted">لا توجد مبانٍ ضمن نطاقك الحالي.</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+{% if can_edit_facilities %}
+<!-- Modal إضافة مبنى -->
+<div class="modal fade" id="createBuildingModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_building">
+                <div class="modal-header bg-success text-white">
+                    <h6 class="modal-title fw-bold">إضافة مبنى سكني جديد</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">الفرع السكني</label>
+                        <select name="branch_id" class="form-select" required>
+                            {% for br in branches %}<option value="{{ br.id }}">{{ br.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">اسم المبنى</label>
+                        <input type="text" name="name" class="form-control" placeholder="مثال: مبنى الفاروق (ج)" required>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">رمز المبنى (فريد)</label>
+                            <input type="text" name="code" class="form-control" placeholder="BLD-M3" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">عدد الطوابق</label>
+                            <input type="number" name="floors_count" class="form-control" value="4" min="1" max="15" required>
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">مشرف المبنى (اختياري)</label>
+                        <select name="supervisor_id" class="form-select">
+                            <option value="">-- بدون تعيين حالياً --</option>
+                            {% for s in supervisors %}<option value="{{ s.id }}">{{ s.get_full_name|default:s.username }}</option>{% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university btn-sm">حفظ المبنى</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal إضافة غرفة وأسرة -->
+<div class="modal fade" id="createRoomModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_room">
+                <div class="modal-header bg-warning">
+                    <h6 class="modal-title fw-bold">إضافة غرفة جديدة وتوليد أسرتها تلقائياً</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">المبنى</label>
+                        <select name="building_id" class="form-select" required>
+                            {% for b in buildings %}<option value="{{ b.id }}">{{ b.name }} ({{ b.branch.name }})</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-4">
+                            <label class="form-label small fw-bold">رقم الطابق</label>
+                            <input type="number" name="floor_number" class="form-control" value="1" min="1" max="15" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-bold">رقم الغرفة</label>
+                            <input type="text" name="room_number" class="form-control" placeholder="105" required>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-bold">عدد الأسرة</label>
+                            <input type="number" name="capacity" class="form-control" value="4" min="1" max="12" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university btn-sm">إنشاء الغرفة والأسرة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,125 @@
+{% extends 'base/base.html' %}
+
+{% block title %}طلبات الإجازات السكنية - بوابة الطالب{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <h4 class="page-title"><i class="bi bi-luggage-fill text-success"></i> طلبات الإجازات</h4>
+    <a href="{% url 'student_portal_operations' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-grid me-1"></i> كل خدمات الإقامة
+    </a>
+</div>
+
+{% if p.residency %}
+<div class="row g-4">
+    <!-- نموذج تقديم طلب الإجازة -->
+    <div class="col-lg-5">
+        <div class="card-custom p-4">
+            <h5 class="fw-bold text-success mb-3"><i class="bi bi-plus-circle-fill me-1"></i> تقديم طلب إجازة جديد</h5>
+            <form method="POST" id="leaveForm">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_leave">
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">نوع الإجازة السكنية <span class="text-danger">*</span></label>
+                    <select name="leave_type_name" class="form-select" required>
+                        {% for lt in p.leave_types %}
+                        <option value="{{ lt.name }}">{{ lt.name }} (الحد الأقصى: {{ lt.max_days }} يوم)</option>
+                        {% empty %}
+                        <option value="إجازة نهاية أسبوع / عائلية">إجازة نهاية أسبوع / عائلية</option>
+                        <option value="إجازة مرضية / علاجية">إجازة مرضية / علاجية</option>
+                        <option value="إجازة سفر للمحافظة">إجازة سفر للمحافظة</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">تاريخ البداية <span class="text-danger">*</span></label>
+                        <input type="date" name="start_date" id="lvStart" class="form-control" value="{{ today|date:'Y-m-d' }}" onchange="calcLeaveDays()" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-bold">تاريخ العودة <span class="text-danger">*</span></label>
+                        <input type="date" name="end_date" id="lvEnd" class="form-control" value="{{ today|date:'Y-m-d' }}" onchange="calcLeaveDays()" required>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">وجهة الإجازة ومكان التواجد <span class="text-danger">*</span></label>
+                    <input type="text" name="destination" class="form-control" placeholder="مثال: محافظة تعز — منزل الأسرة" required>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">سبب ومبررات الإجازة <span class="text-danger">*</span></label>
+                    <textarea name="reason" class="form-control" rows="2" placeholder="اكتب سبب طلب الإجازة..." required></textarea>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mb-3 p-2 bg-light rounded border small">
+                    <span class="text-muted">مدة الإجازة المحسوبة:</span>
+                    <strong class="text-success" id="lvDaysBadge">1 يوم</strong>
+                </div>
+
+                <button type="submit" class="btn btn-university w-100 py-2">
+                    <i class="bi bi-send-check me-1"></i> إرسال طلب الإجازة لمدير الفرع
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- سجل الإجازات السابقة -->
+    <div class="col-lg-7">
+        <div class="card-custom p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0"><i class="bi bi-list-check text-success me-1"></i> سجل طلبات الإجازات</h5>
+                <span class="badge bg-light text-dark border">{{ p.leaves|length }} طلب</span>
+            </div>
+
+            {% for lv in p.leaves %}
+            <div class="p-3 border rounded-3 mb-2 bg-light d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <div>
+                    <div class="fw-bold text-dark">{{ lv.leave_type }}</div>
+                    <div class="small text-muted">من <strong>{{ lv.start_date }}</strong> إلى <strong>{{ lv.end_date }}</strong> • الوجهة: {{ lv.destination }}</div>
+                    {% if lv.reason %}<div class="small text-muted">السبب: {{ lv.reason }}</div>{% endif %}
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge {% if lv.status == 'APPROVED' %}bg-success{% elif lv.status == 'CANCELLED' %}bg-secondary{% elif lv.status == 'REJECTED' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                        {{ lv.status_display }}
+                    </span>
+                    {% if lv.status == 'PENDING' %}
+                    <form method="POST" class="d-inline" data-hci-confirm="هل تريد سحب وإلغاء طلب الإجازة المعلق؟">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="cancel_leave">
+                        <input type="hidden" name="leave_id" value="{{ lv.id }}">
+                        <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size: 11.5px;">سحب الطلب</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="text-center text-muted py-5 small">
+                <i class="bi bi-calendar2-check fs-2 d-block mb-2 opacity-50"></i>
+                لا توجد طلبات إجازات مسجلة حالياً.
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+function calcLeaveDays() {
+    var s = new Date(document.getElementById('lvStart').value);
+    var e = new Date(document.getElementById('lvEnd').value);
+    if (!isNaN(s) && !isNaN(e)) {
+        var diff = Math.max(1, Math.round((e - s) / 86400000) + 1);
+        document.getElementById('lvDaysBadge').textContent = diff + ' يوم';
+    }
+}
+</script>
+{% else %}
+<div class="card-custom p-5 text-center">
+    <i class="bi bi-house-lock fs-1 text-muted d-block mb-2"></i>
+    <h5 class="fw-bold">خدمة الإجازات متاحة للطلاب المسكنين فقط</h5>
+    <a href="{% url 'student_portal_dashboard' %}" class="btn btn-university btn-sm mt-2">العودة للرئيسية</a>
+</div>
+{% endif %}
+{% endblock %}

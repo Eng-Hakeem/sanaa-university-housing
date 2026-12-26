@@ -1,0 +1,119 @@
+{% extends 'base/base.html' %}
+
+{% block title %}ثيمات بطاقة السكن - جامعة صنعاء{% endblock %}
+
+{% block extra_css %}
+<style>
+    .theme-card-preview {
+        border-radius: 14px;
+        padding: 16px;
+        color: #fff;
+        position: relative;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        border: 3px solid transparent;
+        overflow: hidden;
+        min-height: 135px;
+    }
+    .theme-card-preview.active {
+        border-color: #E5A910;
+        box-shadow: 0 0 18px rgba(229,169,16,0.35);
+    }
+    .theme-chip {
+        width: 30px;
+        height: 22px;
+        border-radius: 5px;
+        background: linear-gradient(135deg, #FFD700 0%, #D4AF37 50%, #FFF8DC 100%);
+        display: inline-block;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-palette-fill text-success"></i> تخصيص ثيم بطاقة السكن</h4>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'housing_cards' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-card-heading"></i> بطاقات السكن
+        </a>
+        <button class="btn btn-gold btn-sm" data-bs-toggle="modal" data-bs-target="#importThemeModal">
+            <i class="bi bi-cloud-arrow-up"></i> استيراد ثيم
+        </button>
+    </div>
+</div>
+
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-palette"></i> الثيمات المتاحة</h5>
+        <span class="badge bg-success">{{ theme_config.active_theme }}</span>
+    </div>
+    <div class="p-3 p-sm-4">
+        <form method="POST" action="{% url 'housing_cards' %}">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="update_global_theme">
+            <div class="row g-3 mb-3">
+                {% for t in theme_catalog %}
+                <div class="col-12 col-sm-6 col-lg-4">
+                    <label class="d-block">
+                        <input type="radio" name="active_theme" value="{{ t.code }}" class="d-none"
+                               {% if theme_config.active_theme == t.code %}checked{% endif %}
+                               onchange="document.querySelectorAll('.theme-card-preview').forEach(el => el.classList.remove('active')); this.closest('label').querySelector('.theme-card-preview').classList.add('active');">
+                        <div class="theme-card-preview {% if theme_config.active_theme == t.code %}active{% endif %}" style="background: {{ t.gradient }};">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <div class="theme-chip" style="background: {{ t.chip }};"></div>
+                                <span class="badge bg-dark-subtle text-white" style="font-size: 10px;">{{ t.tag }}</span>
+                            </div>
+                            <div class="fw-bold mt-2">{{ t.name }}</div>
+                            <small class="d-block text-white-50">{{ t.subtitle }}</small>
+                        </div>
+                    </label>
+                </div>
+                {% endfor %}
+            </div>
+            <button type="submit" class="btn btn-university w-100">
+                <i class="bi bi-check2-circle"></i> اعتماد الثيم المختار
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="importThemeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <form method="POST" action="{% url 'housing_cards' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="import_custom_theme">
+                <div class="modal-header bg-success text-white">
+                    <h6 class="modal-title fw-bold">إنشاء أو استيراد ثيم مخصص</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">اسم الثيم</label>
+                        <input type="text" name="theme_name" class="form-control" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">الوصف</label>
+                        <input type="text" name="theme_subtitle" class="form-control">
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-4"><label class="form-label small">لون 1</label><input type="color" name="color1" class="form-control form-control-color w-100" value="#1E1B4B"></div>
+                        <div class="col-4"><label class="form-label small">لون 2</label><input type="color" name="color2" class="form-control form-control-color w-100" value="#312E81"></div>
+                        <div class="col-4"><label class="form-label small">لون 3</label><input type="color" name="color3" class="form-control form-control-color w-100" value="#4338CA"></div>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-bold">كود JSON (اختياري)</label>
+                        <textarea name="json_payload" class="form-control font-monospace" rows="2"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university btn-sm">اعتماد</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

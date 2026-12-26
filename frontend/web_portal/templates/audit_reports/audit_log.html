@@ -1,0 +1,163 @@
+{% extends 'base/base.html' %}
+
+{% block title %}سجل التدقيق الرقابي والوصول الحساس - سكن جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h4 class="fw-bold text-success mb-1">سجل التدقيق الرقابي الشامل وسجل الوصول للبيانات الحساسة</h4>
+        <p class="text-muted small mb-0">توثيق غير قابل للتعديل أو الحذف</p>
+    </div>
+    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 fw-bold">
+        <i class="bi bi-lock-fill me-1"></i> سجل محصن ضد التعديل والحذف
+    </span>
+</div>
+
+<ul class="nav nav-pills mb-3 gap-2">
+    <li class="nav-item">
+        <a class="nav-link {% if tab != 'sensitive' %}active bg-success text-white{% else %}bg-white border text-dark{% endif %}" href="?tab=audit">
+            <i class="bi bi-journal-text me-1"></i> سجل العمليات والتدقيق ({{ logs.paginator.count }})
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if tab == 'sensitive' %}active bg-danger text-white{% else %}bg-white border text-dark{% endif %}" href="?tab=sensitive">
+            <i class="bi bi-eye-fill me-1"></i> سجل الوصول للبيانات الحساسة والوثائق ({{ sensitive_logs.paginator.count }})
+        </a>
+    </li>
+</ul>
+
+{% if tab != 'sensitive' %}
+<div class="card-custom p-3 mb-4">
+    <form method="GET" class="row g-2 align-items-center">
+        <input type="hidden" name="tab" value="audit">
+        <div class="col-md-5">
+            <label class="form-label small fw-bold mb-1">تصفية حسب نوع العملية</label>
+            <select name="action" class="form-select form-select-sm">
+                <option value="">جميع العمليات الحساسة</option>
+                {% for code, label in action_choices %}
+                <option value="{{ code }}" {% if selected_action == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3 mt-auto">
+            <button type="submit" class="btn btn-university btn-sm w-100">
+                <i class="bi bi-funnel me-1"></i> تصفية السجل
+            </button>
+        </div>
+    </form>
+</div>
+
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-journal-text me-2"></i> سجلات العمليات والقرارات الموثقة</h5>
+        <span class="badge bg-success">{{ logs|length }} عملية</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+            <thead class="table-light">
+                <tr>
+                    <th>توقيت العملية</th>
+                    <th>المستخدم والصفة الوظيفية</th>
+                    <th>نوع العملية</th>
+                    <th>السجل المتأثر</th>
+                    <th>التفاصيل والبيانات السابقة/الجديدة</th>
+                    <th>عنوان IP</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in logs %}
+                <tr>
+                    <td class="text-nowrap fw-bold">{{ log.timestamp|date:"Y/m/d H:i:s" }}</td>
+                    <td>
+                        <div class="fw-bold">{% if log.user %}{{ log.user.get_full_name|default:log.user.username }}{% else %}غير مصادق{% endif %}</div>
+                        <small class="text-muted">{{ log.user_role }}</small>
+                    </td>
+                    <td><span class="badge bg-light text-dark border">{{ log.get_action_display }}</span></td>
+                    <td><span class="badge bg-secondary-subtle text-secondary">{{ log.model_name }} #{{ log.object_id|default:"--" }}</span></td>
+                    <td style="max-width: 100%;">
+                        <div>{{ log.details }}</div>
+                        {% if log.old_values or log.new_values %}
+                        <small class="text-muted font-monospace d-block mt-1">
+                            {% if log.old_values %}قبل: {{ log.old_values }}{% endif %}
+                            {% if log.new_values %} | بعد: {{ log.new_values }}{% endif %}
+                        </small>
+                        {% endif %}
+                    </td>
+                    <td><small class="text-muted">{{ log.ip_address|default:"-" }}</small></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">لا توجد سجلات تدقيق مطابقة</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if logs.paginator.num_pages > 1 %}
+    <div class="p-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="small text-muted">صفحة {{ logs.number }} من {{ logs.paginator.num_pages }}</span>
+        <div class="btn-group btn-group-sm">
+            {% if logs.has_previous %}
+            <a href="?tab=audit&action={{ selected_action }}&page={{ logs.previous_page_number }}" class="btn btn-outline-secondary">السابق</a>
+            {% endif %}
+            {% if logs.has_next %}
+            <a href="?tab=audit&action={{ selected_action }}&page={{ logs.next_page_number }}" class="btn btn-outline-secondary">التالي</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% else %}
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-shield-exclamation me-2 text-danger"></i> سجل الاطلاع على بيانات الطالبات والوثائق الحساسة</h5>
+        <span class="badge bg-danger">{{ sensitive_logs|length }} عملية اطلاع</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+            <thead class="table-light">
+                <tr>
+                    <th>الوقت</th>
+                    <th>المستخدم والدور</th>
+                    <th>التصنيف</th>
+                    <th>الطالب / الطالبة</th>
+                    <th>الهدف والغرض</th>
+                    <th>IP</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in sensitive_logs %}
+                <tr>
+                    <td class="text-nowrap fw-bold">{{ s.accessed_at|date:"Y/m/d H:i:s" }}</td>
+                    <td>
+                        <div class="fw-bold">{{ s.user.get_full_name|default:s.user.username }}</div>
+                        <small class="text-muted">{{ s.user_role }}</small>
+                    </td>
+                    <td><span class="badge bg-danger-subtle text-danger border">{{ s.get_category_display }}</span></td>
+                    <td>{{ s.student.full_name|default:"-" }}</td>
+                    <td>
+                        <span class="badge bg-light text-dark border">{{ s.target_model }} #{{ s.target_object_id }}</span>
+                        <div class="small text-muted">{{ s.access_purpose }}</div>
+                    </td>
+                    <td><small class="text-muted">{{ s.ip_address|default:"-" }}</small></td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">لا توجد عمليات وصول لبيانات حساسة مسجلة بعد.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if sensitive_logs.paginator.num_pages > 1 %}
+    <div class="p-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="small text-muted">صفحة {{ sensitive_logs.number }} من {{ sensitive_logs.paginator.num_pages }}</span>
+        <div class="btn-group btn-group-sm">
+            {% if sensitive_logs.has_previous %}
+            <a href="?tab=sensitive&page={{ sensitive_logs.previous_page_number }}" class="btn btn-outline-secondary">السابق</a>
+            {% endif %}
+            {% if sensitive_logs.has_next %}
+            <a href="?tab=sensitive&page={{ sensitive_logs.next_page_number }}" class="btn btn-outline-secondary">التالي</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+{% endblock %}

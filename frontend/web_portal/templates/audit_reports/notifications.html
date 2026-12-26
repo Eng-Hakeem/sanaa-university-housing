@@ -1,0 +1,204 @@
+{% extends 'base/base.html' %}
+
+{% block title %}مركز الإشعارات وتنبيهات المُهل - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <div>
+        <h4 class="page-title"><i class="bi bi-bell-fill text-warning"></i> مركز الإشعارات وتنبيهات المواعيد والمُهل</h4>
+    </div>
+    {% if unread_count > 0 %}
+    <form method="POST">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="mark_all_read">
+        <button type="submit" class="btn btn-university btn-sm">
+            <i class="bi bi-check2-all"></i> تعليم الكل كمقروء ({{ unread_count }})
+        </button>
+    </form>
+    {% endif %}
+</div>
+
+<!-- مؤشرات الإشعارات -->
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="card-custom p-3 mb-0 h-100 d-flex flex-row align-items-center gap-3">
+            <div class="kpi-icon-box bg-primary-subtle text-primary"><i class="bi bi-inbox-fill"></i></div>
+            <div>
+                <div class="text-muted small fw-bold">إجمالي الإشعارات ضمن نطاقك</div>
+                <h4 class="fw-bold mb-0">{{ total_count }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card-custom p-3 mb-0 h-100 d-flex flex-row align-items-center gap-3">
+            <div class="kpi-icon-box bg-warning-subtle text-warning"><i class="bi bi-envelope-exclamation-fill"></i></div>
+            <div>
+                <div class="text-muted small fw-bold">إشعارات جديدة غير مقروءة</div>
+                <h4 class="fw-bold mb-0 text-warning">{{ unread_count }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card-custom p-3 mb-0 h-100 d-flex flex-row align-items-center gap-3">
+            <div class="kpi-icon-box bg-danger-subtle text-danger"><i class="bi bi-alarm-fill"></i></div>
+            <div>
+                <div class="text-muted small fw-bold">تنبيهات المواعيد والمُهل النشطة</div>
+                <h4 class="fw-bold mb-0 text-danger">{{ deadline_alerts|length }}</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- تنبيهات المواعيد والمُهل الزمنية الحاكمة -->
+{% if deadline_alerts %}
+<div class="card-custom mb-4">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-alarm text-danger"></i> تنبيهات المواعيد والمُهل الزمنية الحرجة</h5>
+        <span class="badge bg-danger-subtle text-danger">مراقبة حية للمُهل</span>
+    </div>
+    <div class="p-3">
+        <div class="row g-3">
+            {% for alert in deadline_alerts %}
+            <div class="col-md-6">
+                <div class="p-3 rounded-3 border border-{{ alert.severity }}-subtle bg-{{ alert.severity }}-subtle bg-opacity-25 d-flex justify-content-between align-items-center gap-3 h-100">
+                    <div class="d-flex align-items-start gap-3">
+                        <div class="kpi-icon-box bg-{{ alert.severity }}-subtle text-{{ alert.severity }}">
+                            <i class="bi {{ alert.icon }}"></i>
+                        </div>
+                        <div>
+                            <div class="fw-bold text-dark">{{ alert.title }}</div>
+                            <div class="text-muted small mt-1">{{ alert.detail }}</div>
+                        </div>
+                    </div>
+                    <a href="{% url alert.url_name %}" class="btn btn-sm btn-outline-{{ alert.severity }} text-nowrap">
+                        معالجة <i class="bi bi-arrow-left"></i>
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- فلترة وسجل الإشعارات -->
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-list-ul"></i> سجل الإشعارات التشغيلية</h5>
+        <form method="GET" class="d-flex align-items-center flex-wrap gap-2">
+            <select name="filter" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                <option value="all" {% if selected_filter == 'all' %}selected{% endif %}>كل الإشعارات</option>
+                <option value="unread" {% if selected_filter == 'unread' %}selected{% endif %}>غير المقروءة فقط</option>
+            </select>
+            <select name="type" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                <option value="">كل التصنيفات</option>
+                {% for code, label in type_choices %}
+                <option value="{{ code }}" {% if selected_type == code %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>الحالة</th>
+                    <th>التصنيف</th>
+                    <th>العنوان والتفاصيل</th>
+                    <th>المستفيد / الطالب</th>
+                    <th>تاريخ الإرسال</th>
+                    <th class="text-center">إجراء</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for n in notifications %}
+                <tr class="{% if not n.is_read %}table-warning bg-opacity-10{% endif %}">
+                    <td>
+                        {% if n.is_read %}
+                        <span class="badge bg-secondary-subtle text-secondary"><i class="bi bi-check2"></i> مقروء</span>
+                        {% else %}
+                        <span class="badge bg-warning text-dark"><i class="bi bi-circle-fill" style="font-size: 7px;"></i> جديد</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">
+                            {{ n.get_notification_type_display }}
+                        </span>
+                    </td>
+                    <td>
+                        <div class="fw-bold text-dark">{{ n.title }}</div>
+                        <div class="text-muted small">{{ n.message }}</div>
+                    </td>
+                    <td>
+                        {% if n.student %}
+                        <div class="fw-bold small">{{ n.student.full_name }}</div>
+                        <div class="text-muted" style="font-size: 11.5px;"><code>{{ n.student.university_id }}</code></div>
+                        {% elif n.recipient_user %}
+                        <span class="small fw-bold">{{ n.recipient_user.get_full_name|default:n.recipient_user.username }}</span>
+                        {% else %}
+                        <span class="text-muted small">عام</span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted text-nowrap">{{ n.created_at|date:"Y/m/d H:i" }}</td>
+                    <td class="text-center">
+                        <div class="d-flex justify-content-center gap-1 flex-wrap">
+                            {% if not n.is_read and perms.can_reset_passwords %}
+                                {% if 'طلب تغيير كلمة المرور' in n.title or 'طلب استعادة كلمة مرور' in n.title %}
+                                {% if perms.can_student_passwords and n.student %}
+                                <a href="{% url 'student_password_requests' %}?q={{ n.student.university_id }}#studentSearchSection" class="btn btn-sm btn-outline-primary" title="البحث عن الطالب وعرض سجله">
+                                    <i class="bi bi-search"></i> بحث عن الطالب
+                                </a>
+                                {% endif %}
+                                <form method="POST" class="d-inline" data-hci-confirm="سيتم تغيير كلمة مرور الطالب/الحساب افتراضياً إلى (123456) وإرسال إشعار فوري للطالب. هل تود المتابعة؟">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="approve_password_reset">
+                                    <input type="hidden" name="notification_id" value="{{ n.id }}">
+                                    <button type="submit" class="btn btn-sm btn-warning text-dark fw-bold" title="تغيير كلمة المرور إلى 123456 وإشعار الطالب">
+                                        <i class="bi bi-key-fill"></i> تغيير كلمة المرور (123456)
+                                    </button>
+                                </form>
+                                {% endif %}
+                            {% endif %}
+                            {% if not n.is_read %}
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="mark_read">
+                                <input type="hidden" name="notification_id" value="{{ n.id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-success" title="تعليم كمقروء">
+                                    <i class="bi bi-check2"></i> مقروء
+                                </button>
+                            </form>
+                            {% else %}
+                            <span class="text-muted small">{{ n.read_at|date:"m/d H:i"|default:"✓" }}</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-5 text-muted">
+                        <i class="bi bi-bell-slash fs-2 d-block mb-2 opacity-50"></i>
+                        لا توجد إشعارات مطابقة لفلتر العرض الحالي.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if notifications.paginator.num_pages > 1 %}
+    <div class="p-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span class="small text-muted">صفحة {{ notifications.number }} من {{ notifications.paginator.num_pages }}</span>
+        <div class="btn-group btn-group-sm">
+            {% if notifications.has_previous %}
+            <a href="?filter={{ selected_filter }}&type={{ selected_type }}&page={{ notifications.previous_page_number }}" class="btn btn-outline-secondary">السابق</a>
+            {% endif %}
+            {% if notifications.has_next %}
+            <a href="?filter={{ selected_filter }}&type={{ selected_type }}&page={{ notifications.next_page_number }}" class="btn btn-outline-secondary">التالي</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

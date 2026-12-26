@@ -1,0 +1,81 @@
+{% extends 'base/base.html' %}
+
+{% block title %}بلاغ فقدان أو تلف بطاقة السكن - بوابة الطالب{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <h4 class="page-title"><i class="bi bi-exclamation-diamond-fill text-danger"></i> بلاغ فقد البطاقة</h4>
+    <div class="d-flex gap-2">
+        <a href="{% url 'student_housing_card' %}" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-person-vcard me-1"></i> عرض بطاقتي الحالية
+        </a>
+        <a href="{% url 'student_portal_operations' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-grid me-1"></i> كل خدمات الإقامة
+        </a>
+    </div>
+</div>
+
+{% if p.residency and p.residency.card %}
+<div class="row g-4 justify-content-center">
+    <div class="col-lg-6">
+        <div class="card-custom p-4">
+            <h5 class="fw-bold text-danger mb-3"><i class="bi bi-send-exclamation me-1"></i> تقديم بلاغ جديد</h5>
+            <div class="p-3 bg-light border rounded-3 small mb-3">
+                <div>رقم البطاقة المسجلة حالياً: <code class="fw-bold text-dark">{{ p.residency.card.card_number }}</code></div>
+                <div>الموقع السكني: <strong>{{ p.residency.building_name }} — غرفة ({{ p.residency.room_number }}) — سرير ({{ p.residency.bed_number }})</strong></div>
+            </div>
+
+            <form method="POST" data-hci-confirm="هل أنت متأكد من إرسال بلاغ فقدان أو تلف البطاقة السكنية إلى وحدة نظم المعلومات؟">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="report_card_loss">
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">نوع البلاغ <span class="text-danger">*</span></label>
+                    <select name="loss_type" class="form-select" required>
+                        <option value="فقدان بطاقة السكن">فقدان / ضياع بطاقة السكن</option>
+                        <option value="تلف بطاقة السكن">تلف البطاقة أو عدم وضوح الباركود</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">تفاصيل ومكان الفقدان أو سبب التلف <span class="text-danger">*</span></label>
+                    <textarea name="reason" class="form-control" rows="3" placeholder="اشرح بإيجاز متى وكيف فقدت البطاقة أو تلفت لإصدار بدل فاقد..." required></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-danger w-100 fw-bold py-2">
+                    <i class="bi bi-shield-exclamation me-1"></i> إرسال البلاغ لوحدة نظم المعلومات
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card-custom p-4 h-100">
+            <h5 class="fw-bold text-dark mb-3"><i class="bi bi-clock-history text-secondary me-1"></i> سجل بلاغات البطاقة السابقة</h5>
+            {% for rep in p.card_loss_reports %}
+            <div class="p-3 border rounded-3 mb-2 bg-light small">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <strong class="text-danger">{{ rep.loss_type }}</strong>
+                    <span class="badge bg-warning text-dark">{{ rep.status_display }}</span>
+                </div>
+                <div class="text-dark mb-1">{{ rep.reason }}</div>
+                <div class="text-muted" style="font-size: 11px;">البطاقة: <code>{{ rep.card_number }}</code> • التاريخ: {{ rep.created_at|slice:":16" }}</div>
+            </div>
+            {% empty %}
+            <div class="text-center text-muted py-5 small">
+                <i class="bi bi-check2-circle fs-2 d-block mb-2 text-success opacity-50"></i>
+                لا توجد أي بلاغات فقدان أو تلف مسجلة على بطاقتك السكنية.
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card-custom p-5 text-center">
+    <i class="bi bi-exclamation-diamond fs-1 text-muted d-block mb-2"></i>
+    <h5 class="fw-bold">لا توجد بطاقة سكن مصدرة لحسابك بعد</h5>
+    <p class="text-muted small mb-3">تتاح خدمة بلاغات فقدان البطاقة للطلاب المسكنين الحاصلين على بطاقة سكن.</p>
+    <a href="{% url 'student_portal_dashboard' %}" class="btn btn-university btn-sm">العودة للرئيسية</a>
+</div>
+{% endif %}
+{% endblock %}

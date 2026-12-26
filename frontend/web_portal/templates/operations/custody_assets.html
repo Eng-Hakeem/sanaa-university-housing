@@ -1,0 +1,133 @@
+{% extends 'base/base.html' %}
+
+{% block title %}العهد وجرد الغرف - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-box-seam-fill text-success"></i> العهد والأثاث وجرد الغرف</h4>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'violations_fines' %}" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-exclamation-octagon"></i> المخالفات والغرامات
+        </a>
+        <button class="btn btn-university btn-sm" data-bs-toggle="modal" data-bs-target="#createCustodyModal">
+            <i class="bi bi-plus-circle"></i> إسناد عهدة
+        </button>
+    </div>
+</div>
+
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-box-seam"></i> سجل العهد المسلمة ({{ custody_items.count }})</h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>العهدة / الرمز</th>
+                    <th>الطالب المستلم</th>
+                    <th>المبنى والغرفة</th>
+                    <th>الحالة</th>
+                    <th class="text-center">الاسترداد والجرد</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for c in custody_items %}
+                <tr>
+                    <td>
+                        <div class="fw-bold">{{ c.item_name }}</div>
+                        <small class="text-muted"><code>{{ c.item_code }}</code> — {{ c.category }}</small>
+                    </td>
+                    <td>
+                        {% if c.student %}
+                        <span class="fw-semibold text-primary">{{ c.student.full_name }}</span>
+                        {% else %}
+                        <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                    <td class="small">
+                        {{ c.building.name }} — غرفة {% if c.room %}{{ c.room.room_number }}{% else %}عام{% endif %}
+                    </td>
+                    <td>
+                        <span class="badge {% if c.status == 'ASSIGNED_STUDENT' %}bg-warning-subtle text-dark border{% else %}bg-success-subtle text-success border{% endif %}">
+                            {{ c.get_status_display }} ({{ c.condition }})
+                        </span>
+                    </td>
+                    <td class="text-center text-nowrap">
+                        {% if c.status == 'ASSIGNED_STUDENT' %}
+                        <form method="POST" action="{% url 'violations_fines' %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="return_custody">
+                            <input type="hidden" name="custody_id" value="{{ c.id }}">
+                            <input type="hidden" name="returned_condition" value="{{ c.condition }}">
+                            <button type="submit" class="btn btn-sm btn-outline-success">
+                                <i class="bi bi-arrow-return-left"></i> استرداد وجرد
+                            </button>
+                        </form>
+                        {% else %}
+                        <span class="small text-muted">في المخزن</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">لا توجد عهد مسجلة حالياً.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="modal fade" id="createCustodyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <form method="POST" action="{% url 'violations_fines' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_custody">
+                <div class="modal-header bg-success text-white">
+                    <h6 class="modal-title fw-bold">إسناد عهدة / أثاث لطالب</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">الطالب المقيم <span class="text-danger">*</span></label>
+                        <select name="residency_id" class="form-select" required>
+                            {% for r in active_residencies %}
+                            <option value="{{ r.id }}">{{ r.student_name }} — {{ r.building.name }} (غرفة {{ r.room.room_number }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-12 col-sm-7">
+                            <label class="form-label small fw-bold">اسم العهدة <span class="text-danger">*</span></label>
+                            <input type="text" name="item_name" class="form-control" placeholder="مثال: مرتبة طبية / خزانة" required>
+                        </div>
+                        <div class="col-12 col-sm-5">
+                            <label class="form-label small fw-bold">الرمز <span class="text-danger">*</span></label>
+                            <input type="text" name="item_code" class="form-control" placeholder="AST-104" required>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">التصنيف</label>
+                            <input type="text" name="category" class="form-control" value="أثاث غرفة">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">الحالة</label>
+                            <select name="condition" class="form-select">
+                                <option value="جديدة">جديدة</option>
+                                <option value="جيدة" selected>جيدة</option>
+                                <option value="مستهلكة">مستهلكة</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university btn-sm">حفظ وإسناد</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

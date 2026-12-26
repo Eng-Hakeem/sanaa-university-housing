@@ -1,0 +1,93 @@
+{% extends 'base/base.html' %}
+
+{% block title %}بطاقتي السكنية - بوابة الطالب{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <h4 class="page-title"><i class="bi bi-person-vcard-fill text-success"></i> بطاقة السكن</h4>
+    <div class="d-flex gap-2">
+        <a href="{% url 'student_card_loss' %}" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-exclamation-diamond me-1"></i> بلاغ فقدان أو تلف البطاقة
+        </a>
+        <a href="{% url 'student_portal_operations' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-grid me-1"></i> كل خدمات الإقامة
+        </a>
+    </div>
+</div>
+
+{% if p.residency and p.residency.card %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card-custom p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <span class="badge bg-success px-3 py-2"><i class="bi bi-check-circle-fill me-1"></i> {{ p.residency.status_display }}</span>
+                <span class="text-muted small">العام السكني: <strong>{{ p.residency.academic_year }}</strong></span>
+            </div>
+
+            <!-- تصميم بطاقة السكن الواضح والمنفرد -->
+            <div class="p-4 rounded-4 text-white shadow-sm mb-4" style="background: linear-gradient(135deg, #063822 0%, #0D5C3A 55%, #1E8252 100%); border: 2px solid #E5A910;">
+                <div class="d-flex justify-content-between align-items-center border-bottom border-light border-opacity-25 pb-3 mb-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <img src="/static/images/sanaa_university_logo.png" alt="شعار الجامعة" style="width: 46px; height: 46px; background: #fff; border-radius: 50%; padding: 3px;">
+                        <div>
+                            <div class="fw-bold">{{ p.residency.card.custom_title }}</div>
+                            <div class="small text-warning">{{ p.student.branch_name }}</div>
+                        </div>
+                    </div>
+                    <span class="badge bg-warning text-dark px-3 py-2">{{ p.residency.academic_year }}</span>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-8">
+                        <div class="small opacity-75">اسم الطالب المقيم</div>
+                        <div class="fs-5 fw-bold">{{ p.student.full_name }}</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="small opacity-75">الرقم الجامعي (سار)</div>
+                        <div class="fs-6 fw-bold font-monospace text-warning">{{ p.student.university_id }}</div>
+                    </div>
+                    <div class="col-sm-8">
+                        <div class="small opacity-75">الكلية والتخصص</div>
+                        <div class="fw-semibold">{{ p.student.college }} — {{ p.student.major }}</div>
+                    </div>
+                    <div class="col-sm-4">
+                        <div class="small opacity-75">رقم البطاقة</div>
+                        <div class="fw-bold font-monospace">{{ p.residency.card.card_number }}</div>
+                    </div>
+                </div>
+
+                <div class="p-3 rounded-3 bg-dark bg-opacity-25 d-flex justify-content-around text-center flex-wrap gap-2">
+                    <div>
+                        <div class="small opacity-75">المبنى السكني</div>
+                        <div class="fw-bold">{{ p.residency.building_name }}</div>
+                    </div>
+                    <div>
+                        <div class="small opacity-75">رقم الغرفة</div>
+                        <div class="fw-bold">{{ p.residency.room_number }}</div>
+                    </div>
+                    <div>
+                        <div class="small opacity-75">رقم السرير</div>
+                        <div class="fw-bold">{{ p.residency.bed_number }}</div>
+                    </div>
+                    <div>
+                        <div class="small opacity-75">رمز الباركود</div>
+                        <div class="fw-bold font-monospace text-warning">{{ p.residency.card.barcode }}</div>
+                    </div>
+                </div>
+            </div>
+
+            {% if not p.residency.card.digital_card_enabled %}
+            <div class="text-muted small text-center">البطاقة الورقية المطبوعة هي المعتمدة للدخول عبر البوابات.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card-custom p-5 text-center">
+    <i class="bi bi-person-vcard fs-1 text-muted d-block mb-2"></i>
+    <h5 class="fw-bold">لم تصدر بطاقة سكن نشطة لحسابك بعد</h5>
+    <p class="text-muted small mb-3">تصدر بطاقة السكن تلقائياً فور اعتماد القبول النهائي وتخصيص السرير في المرحلة الثامنة.</p>
+    <a href="{% url 'student_portal_dashboard' %}" class="btn btn-university btn-sm">متابعة مسار طلبي</a>
+</div>
+{% endif %}
+{% endblock %}

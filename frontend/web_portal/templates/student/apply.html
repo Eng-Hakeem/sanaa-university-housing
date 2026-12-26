@@ -1,0 +1,135 @@
+{% extends 'base/base.html' %}
+
+{% block title %}تقديم طلب تسكين (مستجد) - بوابة الطالب{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <h4 class="page-title"><i class="bi bi-person-plus-fill text-success"></i> تقديم طلب تسكين مستجد</h4>
+    <span class="badge bg-light text-dark border px-3 py-2">{{ p.student.branch_name }}</span>
+</div>
+
+{% if p.application %}
+<div class="card-custom p-4 p-sm-5 text-center">
+    <i class="bi bi-file-earmark-lock2 text-success fs-1 d-block mb-2"></i>
+    <h5 class="fw-bold mb-2">لديك طلب تسكين مسجل في العام الحالي ({{ p.application.application_number }})</h5>
+    <p class="text-muted small mb-3">لا يمكن تقديم أكثر من طلب في نفس العام السكني؛ يمكنك متابعة مراحل طلبك الحالي أو تقديم تظلم عند الرفض.</p>
+    <div class="d-flex justify-content-center gap-2 flex-wrap">
+        <a href="{% url 'student_portal_dashboard' %}" class="btn btn-university btn-sm">متابعة مسار الطلب</a>
+        {% if p.journey.is_rejected %}
+        <a href="{% url 'student_appeals' %}" class="btn btn-danger btn-sm">تقديم تظلم</a>
+        {% endif %}
+    </div>
+</div>
+{% elif p.previous_residency %}
+<div class="card-custom p-4 p-sm-5 text-center">
+    <i class="bi bi-arrow-repeat text-warning fs-1 d-block mb-2"></i>
+    <h5 class="fw-bold mb-2">أنت مسكن في عام سابق ومؤهل لمسار التجديد السنوي</h5>
+    <p class="text-muted small mb-3">مسار المستجدين مخصص للطلاب غير المسكنين سابقاً.</p>
+    <a href="{% url 'student_renew' %}" class="btn btn-gold btn-sm">الانتقال لتجديد التسكين السنوي</a>
+</div>
+{% elif not p.journey.freshmen_window_open %}
+<div class="card-custom p-4 p-sm-5 text-center">
+    <i class="bi bi-calendar-x text-secondary fs-1 d-block mb-2"></i>
+    <h5 class="fw-bold mb-2">نافذة تقديم المستجدين مغلقة حالياً</h5>
+    <p class="text-muted small mb-0">ستُفتح الاستمارة تلقائياً فور إعلان فترة التقديم من إدارة الإسكان.</p>
+</div>
+{% else %}
+
+<datalist id="yemeniGovernoratesList">
+    <option value="تعز"></option><option value="إب"></option><option value="عدن"></option>
+    <option value="حضرموت"></option><option value="الحديدة"></option><option value="ذمار"></option>
+    <option value="عمران"></option><option value="حجة"></option><option value="المحويت"></option>
+    <option value="البيضاء"></option><option value="الضالع"></option><option value="لحج"></option>
+    <option value="أبين"></option><option value="شبوة"></option><option value="مأرب"></option>
+    <option value="الجوف"></option><option value="صعدة"></option><option value="ريمة"></option>
+    <option value="المهرة"></option><option value="سقطرى"></option><option value="صنعاء"></option>
+</datalist>
+
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-9">
+        <div class="card-custom">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-file-earmark-plus text-success"></i> استمارة طلب التسكين</h5>
+                <span class="badge bg-info-subtle text-info-emphasis border">بيانات سار للقراءة فقط</span>
+            </div>
+            <div class="p-3 p-sm-4">
+                <form method="POST" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="submit_freshmen">
+
+                    <h6 class="fw-bold text-success border-bottom pb-2 mb-3">1. البيانات الأكاديمية (سار)</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label small fw-bold">الاسم الرباعي</label>
+                            <input type="text" class="form-control bg-light" value="{{ p.student.full_name }}" readonly>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-bold">الرقم الجامعي</label>
+                            <input type="text" class="form-control bg-light" value="{{ p.student.university_id }}" readonly>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-bold">الرقم الوطني</label>
+                            <input type="text" class="form-control bg-light" value="{{ p.student.national_id }}" readonly>
+                        </div>
+                        <div class="col-12 col-md-5">
+                            <label class="form-label small fw-bold">الكلية</label>
+                            <input type="text" class="form-control bg-light" value="{{ p.student.college }}" readonly>
+                        </div>
+                        <div class="col-7 col-md-4">
+                            <label class="form-label small fw-bold">التخصص</label>
+                            <input type="text" class="form-control bg-light" value="{{ p.student.major }}" readonly>
+                        </div>
+                        <div class="col-5 col-md-3">
+                            <label class="form-label small fw-bold">المعدل</label>
+                            <input type="text" class="form-control bg-light" value="{{ p.student.gpa }}%" readonly>
+                        </div>
+                    </div>
+
+                    <h6 class="fw-bold text-success border-bottom pb-2 mb-3">2. التواصل والإقامة الدائمة</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-sm-6 col-md-4">
+                            <label class="form-label small fw-bold">رقم الهاتف <span class="text-danger">*</span></label>
+                            <input type="tel" name="phone" class="form-control" value="{{ p.student.phone }}" required>
+                        </div>
+                        <div class="col-12 col-sm-6 col-md-4">
+                            <label class="form-label small fw-bold">المحافظة <span class="text-danger">*</span></label>
+                            <input type="text" name="governorate" list="yemeniGovernoratesList" class="form-control" value="{{ p.student.governorate }}" required>
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label small fw-bold">فصيلة الدم</label>
+                            <select name="blood_type" class="form-select">
+                                <option value="O+">O+</option><option value="A+">A+</option><option value="B+">B+</option><option value="AB+">AB+</option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">العنوان التفصيلي <span class="text-danger">*</span></label>
+                            <input type="text" name="address" class="form-control" value="{{ p.student.address }}" required>
+                        </div>
+                    </div>
+
+                    <h6 class="fw-bold text-success border-bottom pb-2 mb-3">3. ولي الأمر</h6>
+                    <div class="row g-3 mb-4">
+                        <div class="col-12 col-md-5">
+                            <label class="form-label small fw-bold">اسم ولي الأمر <span class="text-danger">*</span></label>
+                            <input type="text" name="guardian_name" class="form-control" value="{{ p.student.guardian_name }}" required>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-bold">الصلة</label>
+                            <input type="text" name="guardian_relationship" class="form-control" value="{{ p.student.guardian_relationship|default:'أب' }}">
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small fw-bold">هاتف ولي الأمر <span class="text-danger">*</span></label>
+                            <input type="tel" name="guardian_phone" class="form-control" value="{{ p.student.guardian_phone }}" required>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-university w-100 py-2">
+                        <i class="bi bi-send-check"></i> إرسال طلب التسكين
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

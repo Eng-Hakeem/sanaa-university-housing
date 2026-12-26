@@ -1,0 +1,215 @@
+{% extends 'base/base.html' %}
+
+{% block title %}الإعلانات والتعميمات الرسمية - إدارة السكن الجامعي{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-megaphone text-success"></i> الإعلانات والتعميمات</h4>
+    </div>
+    <button class="btn btn-university btn-sm" data-bs-toggle="modal" data-bs-target="#createAnnouncementModal">
+        <i class="bi bi-plus-circle"></i> إعلان جديد
+    </button>
+</div>
+
+<!-- بطاقات إحصائية -->
+<div class="row g-2 g-sm-3 mb-3">
+    <div class="col-4">
+        <div class="card-custom mb-0 p-3 border-start border-4 border-success">
+            <small class="text-muted fw-bold">الإجمالي</small>
+            <h4 class="fw-bold my-1 text-success">{{ total_announcements_count }}</h4>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="card-custom mb-0 p-3 border-start border-4 border-primary">
+            <small class="text-muted fw-bold">منشور</small>
+            <h4 class="fw-bold my-1 text-primary">{{ published_announcements_count }}</h4>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="card-custom mb-0 p-3 border-start border-4 border-danger">
+            <small class="text-muted fw-bold">عاجل</small>
+            <h4 class="fw-bold my-1 text-danger">{{ urgent_announcements_count }}</h4>
+        </div>
+    </div>
+</div>
+
+<!-- جدول الإعلانات -->
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-list-stars me-2"></i> سجل الإعلانات والتعميمات</h5>
+        <span class="badge bg-success-subtle text-success border px-3 py-1">التواصل المؤسسي</span>
+    </div>
+    <div class="p-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>عنوان الإعلان</th>
+                        <th>نطاق الاستهداف</th>
+                        <th>الأولوية</th>
+                        <th>فترة النشر</th>
+                        <th>الحالة</th>
+                        <th>تم الإنشاء بواسطة</th>
+                        <th>التاريخ</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ann in announcements %}
+                    <tr>
+                        <td>
+                            <div class="fw-bold">{{ ann.title }}</div>
+                            <small class="text-muted text-truncate d-inline-block" style="max-width: min(240px, 60vw);">
+                                {{ ann.content }}
+                            </small>
+                        </td>
+                        <td>
+                            {% if ann.target_scope == 'ALL' %}
+                                <span class="badge bg-primary">كافة الطلاب</span>
+                            {% elif ann.target_scope == 'BRANCH' %}
+                                <span class="badge bg-info text-dark">{{ ann.target_branch.name|default:"فرع محدد" }}</span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ ann.target_building.name|default:"مبنى محدد" }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if ann.priority %}
+                                <span class="badge bg-danger"><i class="bi bi-star-fill me-1"></i> عاجل وهام</span>
+                            {% else %}
+                                <span class="badge bg-light text-dark border">عادي</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if ann.publish_from or ann.publish_until %}
+                                <small class="text-muted">{{ ann.publish_from|default:"فوري" }} إلى {{ ann.publish_until|default:"مستمر" }}</small>
+                            {% else %}
+                                <small class="text-muted">دائم</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if ann.status == 'PUBLISHED' %}
+                                <span class="badge bg-success"><i class="bi bi-check-circle"></i> منشور</span>
+                            {% elif ann.status == 'DRAFT' %}
+                                <span class="badge bg-warning text-dark"><i class="bi bi-pencil"></i> مسودة</span>
+                            {% else %}
+                                <span class="badge bg-secondary"><i class="bi bi-archive"></i> مؤرشف</span>
+                            {% endif %}
+                        </td>
+                        <td>{% if ann.created_by %}{{ ann.created_by.get_full_name|default:ann.created_by.username }}{% else %}-{% endif %}</td>
+                        <td>{{ ann.created_at|date:"Y-m-d" }}</td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                {% if ann.status != 'PUBLISHED' %}
+                                <form method="POST" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="publish">
+                                    <input type="hidden" name="announcement_id" value="{{ ann.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-success" title="نشر">
+                                        <i class="bi bi-broadcast"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                                {% if ann.status != 'ARCHIVED' %}
+                                <form method="POST" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="archive">
+                                    <input type="hidden" name="announcement_id" value="{{ ann.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary" title="أرشفة">
+                                        <i class="bi bi-archive"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="8" class="text-center py-4 text-muted">لا توجد إعلانات منشورة حتى الآن.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: إنشاء إعلان جديد -->
+<div class="modal fade" id="createAnnouncementModal" tabindex="-1" aria-labelledby="createAnnouncementModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create">
+                
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title fw-bold" id="createAnnouncementModalLabel">
+                        <i class="bi bi-megaphone me-2"></i> إنشاء إعلان أو تعميم رسمي
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-12">
+                            <label class="form-label fw-bold">عنوان الإعلان / التعميم <span class="text-danger">*</span></label>
+                            <input type="text" name="title" class="form-control" placeholder="مثال: موعد بدء تجديد التسكين للعام الجامعي 2026/2027م" required>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label fw-bold">نص الإعلان والتعليمات التفصيلية <span class="text-danger">*</span></label>
+                            <textarea name="content" class="form-control" rows="4" placeholder="اكتب نص الإعلان والتعليمات والشروط هنا..." required></textarea>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">نطاق الاستهداف</label>
+                            <select name="target_scope" class="form-select">
+                                <option value="ALL">جميع الطلاب والمقيمين</option>
+                                <option value="BRANCH">فرع محدد</option>
+                                <option value="BUILDING">مبنى محدد</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">الفرع المستهدف</label>
+                            <select name="target_branch" class="form-select">
+                                <option value="">-- اختياري --</option>
+                                {% for b in branches %}
+                                <option value="{{ b.id }}">{{ b.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">المبنى المستهدف</label>
+                            <select name="target_building" class="form-select">
+                                <option value="">-- اختياري --</option>
+                                {% for bg in buildings %}
+                                <option value="{{ bg.id }}">{{ bg.name }} ({{ bg.branch.name }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">تاريخ بداية النشر</label>
+                            <input type="date" name="publish_from" class="form-control">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">تاريخ نهاية النشر</label>
+                            <input type="date" name="publish_until" class="form-control">
+                        </div>
+                        <div class="col-md-12">
+                            <div class="form-check form-switch mt-2">
+                                <input class="form-check-input" type="checkbox" name="priority" id="priorityCheck">
+                                <label class="form-check-label fw-bold text-danger" for="priorityCheck">
+                                    <i class="bi bi-exclamation-triangle-fill me-1"></i> تعميم عاجل وهام (يظهر كشريط مميز في واجهة الطلاب)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university">
+                        <i class="bi bi-broadcast me-1"></i> نشر الإعلان رسمياً
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

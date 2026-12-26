@@ -1,0 +1,439 @@
+{% extends 'base/base.html' %}
+
+{% block title %}تفاصيل وتدقيق طلب التسكين #{{ application.application_number }}{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <div>
+        <a href="{% url 'applications_list' %}" class="btn btn-sm btn-outline-secondary mb-2">
+            <i class="bi bi-arrow-right"></i> العودة لقائمة الطلبات
+        </a>
+        <h4 class="page-title"><i class="bi bi-file-earmark-person-fill text-success"></i> ملف تدقيق طلب التسكين #{{ application.application_number }}</h4>
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <span class="badge {% if application.status == 'FINAL_APPROVED' or application.status == 'BED_ALLOCATED' %}bg-success{% elif application.status == 'REJECTED' or application.status == 'INELIGIBLE' %}bg-danger{% elif application.status == 'REVIEW_REQUIRED' %}bg-warning text-dark{% else %}bg-primary{% endif %} px-3 py-2" style="font-size: 0.85rem;">
+            {{ application.get_status_display }}
+        </span>
+        {% if application.status == 'FINAL_APPROVED' and perms.can_bed_allocation %}
+        <a href="{% url 'bed_allocation' %}?app_id={{ application.id }}" class="btn btn-gold btn-sm">
+            <i class="bi bi-house-add-fill"></i> الانتقال لتخصيص السرير
+        </a>
+        {% endif %}
+        {% if application.status != 'FINAL_APPROVED' and application.status != 'BED_ALLOCATED' and application.status != 'REJECTED' %}
+            {% if gate_status.ready %}
+            <form method="POST" action="{% url 'issue_final_admission' application.id %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-university btn-sm">
+                    <i class="bi bi-check-circle"></i> اعتماد القبول النهائي الموثق
+                </button>
+            </form>
+            {% else %}
+            <button type="button" class="btn btn-secondary btn-sm" disabled title="يجب استيفاء الشروط الأربعة أولاً">
+                <i class="bi bi-lock-fill"></i> القبول النهائي مغلق حتى استيفاء الشروط
+            </button>
+            {% endif %}
+        {% endif %}
+    </div>
+</div>
+
+{% if application.status == 'REVIEW_REQUIRED' or not application.academic_snapshot.is_verified_from_saar %}
+<div class="card-custom border-warning mb-4">
+    <div class="card-header-custom bg-warning-subtle">
+        <h5 class="text-dark"><i class="bi bi-exclamation-triangle-fill text-warning"></i> معالجة حالة المراجعة الأكاديمية مع نظام سار</h5>
+    </div>
+    <div class="p-3 d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div class="small">
+            <div class="fw-bold">ملاحظة التكامل المسجلة: {{ application.saar_review_notes|default:"بانتظار إتمام المطابقة الأكاديمية مع نظام سار." }}</div>
+            <div class="text-muted">يمكنك إعادة محاولة المزامنة الآلية مع نظام سار، أو اعتماد المطابقة الأكاديمية يدوياً بموجب مستند قيد رسمي مسبب.</div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap align-items-center">
+            <form method="POST" action="{% url 'resolve_saar_review' application.id %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="resync_saar">
+                <button type="submit" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-arrow-clockwise"></i> إعادة المزامنة مع سار
+                </button>
+            </form>
+            <form method="POST" action="{% url 'resolve_saar_review' application.id %}" class="d-inline-flex flex-wrap gap-1 flex-grow-1">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="manual_verify">
+                <input type="text" name="reason" class="form-control form-control-sm" style="min-width: 170px; flex: 1 1 180px;" placeholder="رقم وتاريخ إفادة القيد..." required>
+                <button type="submit" class="btn btn-sm btn-university text-nowrap">
+                    <i class="bi bi-check2-circle"></i> مطابقة يدوية مسببة
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<ul class="nav nav-pills gap-2 mb-3 bg-white p-2 rounded-3 border" id="appDetailTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active fw-bold small" id="tab-docs-btn" data-bs-toggle="pill" data-bs-target="#tab-docs" type="button" role="tab">
+            <i class="bi bi-folder-check me-1"></i> الوثائق والهوية
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link fw-bold small" id="tab-stages-btn" data-bs-toggle="pill" data-bs-target="#tab-stages" type="button" role="tab">
+            <i class="bi bi-diagram-3 me-1"></i> مراحل الاعتماد
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link fw-bold small" id="tab-student-btn" data-bs-toggle="pill" data-bs-target="#tab-student" type="button" role="tab">
+            <i class="bi bi-person-vcard me-1"></i> بيانات الطالب وولي الأمر
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content" id="appDetailTabsContent">
+    <!-- التبويب 3: البيانات الأكاديمية والشخصية وولي الأمر -->
+    <div class="tab-pane fade" id="tab-student" role="tabpanel">
+        <div class="row g-3">
+            <div class="col-12 col-lg-6">
+        <!-- بيانات سار الأكاديمية (للقراءة فقط) -->
+        <div class="card-custom p-3 p-sm-4 mb-3">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h5 class="fw-bold text-success mb-0"><i class="bi bi-mortarboard me-2"></i> البيانات الأكاديمية</h5>
+                <span class="badge bg-info-subtle text-info border border-info-subtle"><i class="bi bi-lock-fill me-1"></i> سار</span>
+            </div>
+            <div class="row g-3" style="font-size: 13.5px;">
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">اسم الطالب الرباعي</span>
+                    <strong class="fs-6">{{ application.student_name }}</strong>
+                </div>
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">الرقم الجامعي (SAR ID)</span>
+                    <strong class="text-success">{{ application.student_university_id }}</strong>
+                </div>
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">الكلية والقسم العلمي</span>
+                    <strong>{{ application.college }}{% if application.department %} — {{ application.department }}{% endif %}</strong>
+                </div>
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">التخصص والمستوى</span>
+                    <strong>{{ application.major }} • {{ application.level }}</strong>
+                </div>
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">المعدل التراكمي / النسبة</span>
+                    <strong class="text-success">{{ application.gpa }}%</strong>
+                </div>
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">حالة القيد في سار</span>
+                    <span class="badge bg-success-subtle text-success">{{ application.enrollment_status }}</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- البيانات الشخصية والسكنية -->
+        <div class="card-custom p-3 p-sm-4 mb-0">
+            <h5 class="fw-bold text-success mb-3"><i class="bi bi-geo-alt me-2"></i> البيانات السكنية ومحل الإقامة</h5>
+            <div class="row g-3" style="font-size: 13.5px;">
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">المحافظة الدائمة</span>
+                    <strong>{{ application.governorate }}</strong>
+                </div>
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">العنوان التفصيلي</span>
+                    <strong>{{ application.address }}</strong>
+                </div>
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">رقم الهاتف الشخصي</span>
+                    <strong>{{ application.phone }}</strong>
+                </div>
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">فصيلة الدم</span>
+                    <strong>{{ application.blood_type }}</strong>
+                </div>
+            </div>
+        </div>
+            </div>
+            <div class="col-12 col-lg-6">
+        <!-- قسم بيانات ولي الأمر والوكيل الشرعي المعتمد -->
+        <div class="card-custom p-3 p-sm-4 border-start border-4 border-success h-100 mb-0">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold text-success mb-0">
+                    <i class="bi bi-shield-check me-2"></i> بيانات ولي الأمر والوكيل الشرعي
+                </h5>
+                <span class="badge {% if application.gender == 'أنثى' %}bg-danger-subtle text-danger{% else %}bg-success-subtle text-success{% endif %}">
+                    {% if application.gender == 'أنثى' %}إلزامي ومحمي (فرع الطالبات){% else %}معتمد (فرع الطلاب){% endif %}
+                </span>
+            </div>
+            <div class="row g-3" style="font-size: 13.5px;">
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">اسم ولي الأمر الرباعي</span>
+                    <strong>{{ application.guardian_name|default:"-" }}</strong>
+                    <span class="badge bg-light text-dark border ms-1">{{ application.guardian_relationship|default:"أب" }}</span>
+                </div>
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">رقم هوية ولي الأمر</span>
+                    <strong>{{ application.guardian_national_id|default:"-" }}</strong>
+                </div>
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">رقم هاتف ولي الأمر</span>
+                    <strong class="font-monospace text-primary">{{ application.guardian_phone|default:"-" }}</strong>
+                </div>
+                <div class="col-md-6">
+                    <span class="text-muted small d-block">الوكيل الشرعي المعتمد</span>
+                    {% if application.proxy_is_guardian or application.proxy_name == application.guardian_name %}
+                        <strong class="text-success">{{ application.guardian_name }}</strong>
+                        <span class="badge bg-success-subtle text-success border ms-1">هو نفسه ولي الأمر</span>
+                    {% elif application.proxy_name %}
+                        <strong>{{ application.proxy_name }}</strong>
+                        <span class="badge bg-info-subtle text-info border ms-1">{{ application.proxy_relationship|default:"وكيل" }}</span>
+                        {% if application.proxy_phone %}<div class="small font-monospace text-muted mt-1">هاتف: {{ application.proxy_phone }}</div>{% endif %}
+                    {% else %}
+                        <span class="text-muted">لم يُحدد (اختياري للطلاب)</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- التبويب 1: الوثائق وإثبات الهوية -->
+    <div class="tab-pane fade show active" id="tab-docs" role="tabpanel">
+        <div class="card-custom p-3 p-sm-4 mb-0">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h5 class="fw-bold text-success mb-0"><i class="bi bi-folder-check me-2"></i> وثائق إثبات الهوية والتسكين</h5>
+                {% if application.status != 'FINAL_APPROVED' and application.status != 'BED_ALLOCATED' and application.status != 'REJECTED' %}
+                <button type="button" class="btn btn-sm btn-outline-warning text-dark fw-bold" data-bs-toggle="collapse" data-bs-target="#requestExtraDocBox">
+                    <i class="bi bi-plus-circle-fill text-warning me-1"></i> طلب إثبات / مستند إضافي
+                </button>
+                {% endif %}
+            </div>
+
+            <!-- نموذج طلب وثيقة أو إثبات إضافي من الطالب -->
+            <div class="collapse mb-3" id="requestExtraDocBox">
+                <form method="POST" action="{% url 'application_detail' application.id %}" class="p-3 rounded-3 border border-warning bg-warning bg-opacity-10">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="request_extra_doc">
+                    <div class="fw-bold small text-dark mb-2">طلب مستند إضافي من الطالب:</div>
+                    <div class="mb-2">
+                        <input type="text" name="extra_doc_title" list="extraDocSuggestions" class="form-control form-control-sm" placeholder="اسم المستند المطلوب..." required>
+                        <datalist id="extraDocSuggestions">
+                            <option value="صورة أوضح للبطاقة الشخصية"></option>
+                            <option value="صورة سيلفي أوضح مع البطاقة"></option>
+                            <option value="إفادة قيد حديثة"></option>
+                            <option value="إثبات سكن دائم"></option>
+                            <option value="صورة بطاقة ولي الأمر"></option>
+                        </datalist>
+                    </div>
+                    <div class="mb-2">
+                        <input type="text" name="extra_doc_instructions" class="form-control form-control-sm" placeholder="ملاحظة للطالب..." required>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-warning text-dark fw-bold w-100">
+                        <i class="bi bi-send-fill me-1"></i> إرسال الطلب
+                    </button>
+                </form>
+            </div>
+
+            <div class="list-group list-group-flush">
+                {% for doc in application.documents.all %}
+                <div class="list-group-item px-0 py-3 border-bottom">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <div class="d-flex align-items-start gap-2">
+                            {% if doc.active_version and doc.active_version.is_image %}
+                            <img src="{% url 'download_document_version' doc.active_version.id %}?inline=1"
+                                 alt="{{ doc.title }}"
+                                 onclick="openDocPreviewModal('{% url 'download_document_version' doc.active_version.id %}?inline=1', '{{ doc.title|escapejs }} (v{{ doc.version }})')"
+                                 style="width: 62px; height: 62px; object-fit: cover; border-radius: 8px; border: 1px solid #CBD5E1; cursor: pointer; flex-shrink: 0;">
+                            {% endif %}
+                            <div>
+                                <strong class="text-dark">{{ doc.title }}</strong>
+                                <small class="text-muted d-block" style="font-size: 11.5px;">
+                                    {% if doc.version > 0 %}الإصدار v{{ doc.version }} • {{ doc.uploaded_at|slice:":10" }}{% else %}بانتظار رفع الملف من الطالب{% endif %}
+                                </small>
+                                {% if doc.active_version %}
+                                <div class="d-flex align-items-center gap-2 flex-wrap mt-1">
+                                    <button type="button" class="btn btn-sm btn-outline-success py-0 px-2" style="font-size: 11px;"
+                                            onclick="openDocPreviewModal('{% url 'download_document_version' doc.active_version.id %}?inline=1', '{{ doc.title|escapejs }} (v{{ doc.version }})')">
+                                        <i class="bi bi-eye"></i> معاينة مكبرة
+                                    </button>
+                                    <a href="{% url 'download_document_version' doc.active_version.id %}" class="small text-decoration-none text-primary">
+                                        <i class="bi bi-download me-1"></i> تنزيل محمي
+                                    </a>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <span class="badge {% if doc.status == 'APPROVED' %}bg-success{% elif doc.status == 'REJECTED' or doc.status == 'REQUIRED_EXTRA' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                            {{ doc.get_status_display }}
+                        </span>
+                    </div>
+
+                    {% if doc.reject_reason %}
+                    <div class="alert alert-danger py-1 px-2 small mb-2">
+                        <i class="bi bi-info-circle-fill me-1"></i> الملاحظة المسجلة للطالب: {{ doc.reject_reason }}
+                    </div>
+                    {% endif %}
+
+                    {% if doc.status != 'APPROVED' %}
+                    <div class="d-flex gap-1 mt-2 flex-wrap">
+                        {% if doc.active_version %}
+                        <form method="POST" action="{% url 'verify_document' doc.id %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="approve">
+                            <button type="submit" class="btn btn-sm btn-success py-1 px-2" style="font-size: 11.5px;">
+                                <i class="bi bi-check-lg"></i> اعتماد المطابقة
+                            </button>
+                        </form>
+                        {% endif %}
+                        <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size: 11.5px;" data-bs-toggle="collapse" data-bs-target="#rejectForm{{ doc.id }}">
+                            <i class="bi bi-arrow-return-right"></i> طلب صورة أوضح / رفض
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" style="font-size: 11.5px;" data-bs-toggle="collapse" data-bs-target="#uploadForm{{ doc.id }}">
+                            <i class="bi bi-upload"></i> إرفاق نيابة عن الطالب
+                        </button>
+                    </div>
+                    <div class="collapse mt-2" id="rejectForm{{ doc.id }}">
+                        <form method="POST" action="{% url 'verify_document' doc.id %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="reject">
+                            <input type="text" name="reject_reason" class="form-control form-control-sm mb-1" placeholder="اكتب السبب (مثال: صورة البطاقة غير واضحة، يرجى إعادة التصوير)..." required>
+                            <button type="submit" class="btn btn-sm btn-danger w-100 py-1" style="font-size: 11px;">تأكيد الإعادة للطالب</button>
+                        </form>
+                    </div>
+                    {% else %}
+                    <div class="mt-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" style="font-size: 11px;" data-bs-toggle="collapse" data-bs-target="#uploadForm{{ doc.id }}">
+                            <i class="bi bi-upload"></i> رفع نسخة محدثة
+                        </button>
+                    </div>
+                    {% endif %}
+                    <div class="collapse mt-2" id="uploadForm{{ doc.id }}">
+                        <form method="POST" action="{% url 'upload_document_version' doc.id %}" enctype="multipart/form-data" class="d-flex gap-1">
+                            {% csrf_token %}
+                            <input type="file" name="document_file" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" required>
+                            <button type="submit" class="btn btn-sm btn-primary text-nowrap">رفع</button>
+                        </form>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="text-center text-muted py-3">لا توجد وثائق مرفوعة</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- التبويب 2: مراحل الاعتماد المتسلسلة -->
+    <div class="tab-pane fade" id="tab-stages" role="tabpanel">
+        <div class="card-custom p-3 p-sm-4 mb-0">
+            <h5 class="fw-bold text-success mb-3"><i class="bi bi-diagram-3 me-2"></i> مراحل الاعتماد</h5>
+
+            <div class="p-3 bg-light rounded-3 mb-2 border d-flex justify-content-between align-items-center">
+                <strong>1. تدقيق الهوية والوثائق</strong>
+                {% if gate_status.docs_ok %}
+                <span class="badge bg-success"><i class="bi bi-check-circle-fill"></i> مكتملة</span>
+                {% else %}
+                <span class="badge bg-warning text-dark">قيد التدقيق</span>
+                {% endif %}
+            </div>
+
+            <div class="p-3 bg-light rounded-3 mb-2 border d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <strong>2. المفاضلة والأهلية</strong>
+                    {% if gate_status.merit_ok or application.merit_score > 0 %}
+                    <small class="text-primary fw-bold d-block">{{ application.merit_score }} نقطة</small>
+                    {% endif %}
+                </div>
+                {% if gate_status.merit_ok or application.status == 'FINAL_APPROVED' or application.status == 'BED_ALLOCATED' %}
+                <span class="badge bg-success"><i class="bi bi-check-circle-fill"></i> مجتاز</span>
+                {% elif gate_status.docs_ok %}
+                <form method="POST" action="{% url 'application_detail' application.id %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="approve_merit">
+                    <button type="submit" class="btn btn-sm btn-university">
+                        <i class="bi bi-calculator me-1"></i> اعتماد المفاضلة
+                    </button>
+                </form>
+                {% else %}
+                <span class="badge bg-secondary"><i class="bi bi-lock-fill"></i> مقفلة</span>
+                {% endif %}
+            </div>
+
+            <div class="p-3 bg-light rounded-3 mb-2 border d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <strong>3. الفحص الطبي</strong>
+                    {% if application.medical_record %}
+                    <small class="text-muted d-block">فحص #{{ application.medical_record.result_number }}</small>
+                    {% endif %}
+                </div>
+                {% if gate_status.med_ok %}
+                <span class="badge bg-success"><i class="bi bi-check-circle-fill"></i> {{ application.medical_record.get_status_display|default:"لائق" }}</span>
+                {% elif gate_status.merit_ok %}
+                <a href="{% url 'hospital_portal' %}" class="btn btn-sm btn-outline-success">بوابة المستشفى</a>
+                {% else %}
+                <span class="badge bg-secondary"><i class="bi bi-lock-fill"></i> مقفلة</span>
+                {% endif %}
+            </div>
+
+            <div class="p-3 bg-light rounded-3 mb-2 border d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <strong>4. الموافقة الأمنية</strong>
+                </div>
+                {% if gate_status.sec_ok %}
+                <span class="badge bg-success"><i class="bi bi-check-circle-fill"></i> معتمدة</span>
+                {% elif gate_status.med_ok %}
+                <a href="{% url 'security_portal' %}" class="btn btn-sm btn-outline-warning text-dark fw-bold">بوابة الأمن</a>
+                {% else %}
+                <span class="badge bg-secondary"><i class="bi bi-lock-fill"></i> مقفلة</span>
+                {% endif %}
+            </div>
+
+            <div class="p-3 bg-light rounded-3 border d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <strong>5. حافظة الرسوم</strong>
+                    {% if application.hafitha_record %}
+                    <small class="text-muted d-block"><code>{{ application.hafitha_record.hafitha_number }}</code> ({{ application.hafitha_record.amount }} ر.ي)</small>
+                    {% endif %}
+                </div>
+                {% if gate_status.payment_ok %}
+                <span class="badge bg-success"><i class="bi bi-check-circle-fill"></i> مسددة</span>
+                {% elif application.hafitha_record %}
+                <a href="{% url 'saar_monitor' %}" class="btn btn-sm btn-outline-primary">متابعة السداد</a>
+                {% else %}
+                <span class="badge bg-secondary"><i class="bi bi-lock-fill"></i> مقفلة</span>
+                {% endif %}
+            </div>
+
+            {% if gate_status.ready and application.status != 'FINAL_APPROVED' and application.status != 'BED_ALLOCATED' %}
+            <div class="alert alert-success small mt-3 mb-0 py-2">
+                <i class="bi bi-check-circle-fill me-1"></i> اكتملت المراحل — جاهز لاعتماد القبول النهائي أعلى الصفحة.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- نافذة المعاينة الفورية للمرفقات (PDF / صور) داخل الصفحة دون مغادرتها -->
+<div class="modal fade" id="docInlinePreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow" style="border-radius: 14px; overflow: hidden;">
+            <div class="modal-header bg-success text-white py-2 px-3">
+                <h6 class="modal-title fw-bold" id="docInlinePreviewTitle">
+                    <i class="bi bi-file-earmark-richtext me-1"></i> معاينة الوثيقة المرفقة
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+            </div>
+            <div class="modal-body p-0 bg-light" style="height: min(76vh, 680px);">
+                <iframe id="docInlinePreviewFrame" src="about:blank" title="معاينة الوثيقة" style="width: 100%; height: 100%; border: none;"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function openDocPreviewModal(url, title) {
+    var frame = document.getElementById('docInlinePreviewFrame');
+    var titleEl = document.getElementById('docInlinePreviewTitle');
+    var modalEl = document.getElementById('docInlinePreviewModal');
+    if (!frame || !modalEl || typeof bootstrap === 'undefined') return;
+    if (titleEl) titleEl.innerHTML = '<i class="bi bi-file-earmark-richtext me-1"></i> معاينة: ' + title;
+    frame.src = url;
+    var modal = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modalEl.addEventListener('hidden.bs.modal', function () { frame.src = 'about:blank'; }, { once: true });
+    modal.show();
+}
+</script>
+{% endblock %}

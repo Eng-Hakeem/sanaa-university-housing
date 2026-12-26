@@ -1,0 +1,70 @@
+{% extends 'base/base.html' %}
+
+{% block title %}فحص البوابة السريع - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-qr-code-scan text-success"></i> فحص البوابة السريع</h4>
+    </div>
+    <a href="{% url 'late_permits' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-pass"></i> تصاريح التأخير
+    </a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-12 col-md-9 col-lg-7">
+        <div class="card-custom p-3 p-sm-4">
+            <form method="GET" class="mb-3">
+                <label class="form-label fw-bold small">أدخل أو امسح رقم البطاقة / الرقم الجامعي / رمز التصريح</label>
+                <div class="input-group">
+                    <input type="text" name="code" class="form-control" placeholder="مثال: 202610001 أو CARD-2026-001 أو GATE-..." value="{{ scan_query }}" autofocus required>
+                    <button class="btn btn-university px-4" type="submit">
+                        <i class="bi bi-search"></i> فحص
+                    </button>
+                </div>
+            </form>
+
+            <div class="d-flex flex-wrap gap-2 small">
+                <span class="text-muted">نماذج سريعة:</span>
+                <a href="?code=202610001" class="badge bg-light text-dark border text-decoration-none">202610001 (مقيم نشط)</a>
+                <a href="?code=GATE-OK" class="badge bg-light text-dark border text-decoration-none">GATE-OK (تصريح تأخر)</a>
+                <a href="?code=CARD-LOST" class="badge bg-light text-dark border text-decoration-none">CARD-LOST (بطاقة مفقودة)</a>
+            </div>
+        </div>
+
+        {% if scan_result %}
+        <div class="card-custom p-4 text-center border-top border-4 {% if scan_result.allowed %}border-success{% else %}border-danger{% endif %}">
+            <i class="bi {% if scan_result.allowed %}bi-check-circle-fill text-success{% else %}bi-x-octagon-fill text-danger{% endif %}" style="font-size: 52px;"></i>
+            <h5 class="fw-bold mt-2 mb-1 {% if scan_result.allowed %}text-success{% else %}text-danger{% endif %}">
+                {{ scan_result.verdict }}
+            </h5>
+            <div class="fw-bold mb-2">{{ scan_result.student_name }} {% if scan_result.university_id %}(<code>{{ scan_result.university_id }}</code>){% endif %}</div>
+
+            <div class="p-3 rounded-3 bg-light border text-start small mb-3">
+                {% if scan_result.location %}
+                <div class="mb-1"><strong>موقع السكن:</strong> {{ scan_result.location }}</div>
+                {% endif %}
+                <div class="mb-1"><strong>حالة البطاقة / التصريح:</strong> {{ scan_result.card_status }}</div>
+                {% if scan_result.permit_info %}
+                <div class="text-primary fw-bold"><strong>التصريح الساري:</strong> {{ scan_result.permit_info }}</div>
+                {% endif %}
+                {% if scan_result.leave_info %}
+                <div class="text-warning-emphasis fw-bold"><strong>إجازة مسجلة:</strong> {{ scan_result.leave_info }}</div>
+                {% endif %}
+            </div>
+
+            {% if scan_result.allowed %}
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="code" value="{{ scan_query }}">
+                <button type="submit" class="btn btn-success w-100">
+                    <i class="bi bi-door-open-fill"></i> تأكيد وتسجيل عبور البوابة الآن
+                </button>
+            </form>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

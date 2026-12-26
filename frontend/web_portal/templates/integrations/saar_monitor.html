@@ -1,0 +1,161 @@
+{% extends 'base/base.html' %}
+
+{% block title %}نظام سار المركزي (الحوافظ والسداد المالي) - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <h4 class="page-title"><i class="bi bi-wallet2 text-success"></i> حوافظ الرسوم والسداد (سار)</h4>
+</div>
+
+<!-- مؤشرات حوافظ سار -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 h-100 d-flex flex-row align-items-center gap-3">
+            <div class="kpi-icon-box bg-primary-subtle text-primary"><i class="bi bi-receipt"></i></div>
+            <div>
+                <div class="text-muted small fw-bold">إجمالي الحوافظ المتزامنة</div>
+                <h4 class="fw-bold mb-0">{{ hafithas|length }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 h-100 d-flex flex-row align-items-center gap-3">
+            <div class="kpi-icon-box bg-success-subtle text-success"><i class="bi bi-check-circle-fill"></i></div>
+            <div>
+                <div class="text-muted small fw-bold">مسددة ومؤكدة من سار</div>
+                <h4 class="fw-bold mb-0 text-success">{{ paid_count }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 h-100 d-flex flex-row align-items-center gap-3">
+            <div class="kpi-icon-box bg-warning-subtle text-warning"><i class="bi bi-hourglass-split"></i></div>
+            <div>
+                <div class="text-muted small fw-bold">بانتظار السداد في سار</div>
+                <h4 class="fw-bold mb-0 text-warning">{{ unpaid_count }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 h-100 d-flex flex-row align-items-center gap-3">
+            <div class="kpi-icon-box bg-secondary-subtle text-secondary"><i class="bi bi-file-earmark-image"></i></div>
+            <div>
+                <div class="text-muted small fw-bold">إيصالات ورقية قيد المطابقة</div>
+                <h4 class="fw-bold mb-0">{{ receipts_count }}</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-hdd-network"></i> سجل حوافظ الرسوم المالية المتزامنة مع نظام سار</h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>رقم الحافظة (سار)</th>
+                    <th>الطالب والطلب</th>
+                    <th>الغرض والمبلغ</th>
+                    <th>صلاحية الحافظة</th>
+                    <th>حالة سار والمرجع</th>
+                    <th>إيصال السداد الاستثنائي</th>
+                    <th class="text-center">المزامنة والإجراءات</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in hafithas %}
+                <tr>
+                    <td>
+                        <code class="fw-bold text-dark">{{ h.hafitha_number }}</code>
+                        <div class="small text-muted">آخر مزامنة: {{ h.last_synced_at|date:"m/d H:i" }}</div>
+                    </td>
+                    <td>
+                        <div class="fw-bold">{{ h.application.student_name }}</div>
+                        <div class="small text-muted">
+                            <code>{{ h.application.student_university_id }}</code> •
+                            <a href="{% url 'application_detail' h.application.id %}" class="text-decoration-none">{{ h.application.application_number }}</a>
+                        </div>
+                    </td>
+                    <td>
+                        <span class="badge bg-light text-dark border mb-1">{{ h.get_voucher_purpose_display }}</span>
+                        <div class="fw-bold text-success">{{ h.amount }} ر.ي</div>
+                    </td>
+                    <td class="small">
+                        <div>إصدار: {{ h.issued_at|date:"Y/m/d" }}</div>
+                        <div class="text-danger fw-semibold">انتهاء: {{ h.expires_at|date:"Y/m/d" }}</div>
+                    </td>
+                    <td>
+                        {% if h.status == 'PAID' %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle-fill"></i> مسددة من سار</span>
+                        <div class="small text-muted mt-1"><code>{{ h.saar_transaction_ref|default:"-" }}</code></div>
+                        {% elif h.status == 'EXPIRED' or h.status == 'CANCELLED' %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ h.get_status_display }}</span>
+                        {% else %}
+                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle">{{ h.get_status_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if h.exception_receipt_path %}
+                        <a href="{% url 'download_exception_receipt' h.id %}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-download"></i> تنزيل الإيصال
+                        </a>
+                        {% if h.exception_receipt_notes %}
+                        <div class="small text-muted mt-1">{{ h.exception_receipt_notes|truncatechars:35 }}</div>
+                        {% endif %}
+                        {% else %}
+                        <span class="small text-muted">لا يوجد</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        <div class="d-flex justify-content-center gap-1 flex-wrap">
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="hafitha_id" value="{{ h.id }}">
+                                <input type="hidden" name="action" value="sync_status">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" title="تحديث الحالة من سار">
+                                    <i class="bi bi-arrow-clockwise"></i> مزامنة
+                                </button>
+                            </form>
+                            {% if h.status != 'PAID' %}
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="hafitha_id" value="{{ h.id }}">
+                                <input type="hidden" name="action" value="sync_paid">
+                                <button type="submit" class="btn btn-sm btn-success" title="جلب تأكيد السداد من سار">
+                                    <i class="bi bi-cloud-arrow-down-fill"></i> تأكيد سداد سار
+                                </button>
+                            </form>
+                            <button type="button" class="btn btn-sm btn-outline-warning text-dark" data-bs-toggle="collapse" data-bs-target="#recBox{{ h.id }}" title="إرفاق إيصال ورقي عند تأخر مزامنة سار">
+                                <i class="bi bi-paperclip"></i> إيصال ورقي
+                            </button>
+                            {% endif %}
+                        </div>
+                        {% if h.status != 'PAID' %}
+                        <div class="collapse mt-2 text-start" id="recBox{{ h.id }}">
+                            <form method="POST" enctype="multipart/form-data" class="p-2 border rounded bg-light">
+                                {% csrf_token %}
+                                <input type="hidden" name="hafitha_id" value="{{ h.id }}">
+                                <input type="hidden" name="action" value="upload_exception_receipt">
+                                <input type="file" name="receipt_file" class="form-control form-control-sm mb-1" accept=".pdf,.jpg,.jpeg,.png">
+                                <input type="text" name="exception_receipt_notes" class="form-control form-control-sm mb-1" placeholder="رقم سند البنك / ملاحظات المطابقة..." value="{{ h.exception_receipt_notes }}">
+                                <button type="submit" class="btn btn-sm btn-university w-100">حفظ الإيصال للمراجعة</button>
+                            </form>
+                        </div>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center py-5 text-muted">
+                        <i class="bi bi-wallet2 fs-2 d-block mb-2 opacity-50"></i>
+                        لا توجد حوافظ متزامنة من نظام سار حالياً. تُجلب الحافظة آلياً فور اجتياز الطالب للموافقة الأمنية أو تقديم طلب التجديد.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

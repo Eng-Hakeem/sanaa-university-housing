@@ -1,0 +1,248 @@
+{% extends 'base/base.html' %}
+
+{% block title %}مولد الوثائق والسندات الرسمية - جامعة صنعاء{% endblock %}
+
+{% block extra_css %}
+<style>
+    .official-sheet {
+        background: #fff;
+        border: 2px solid #0D5C3A;
+        border-radius: 12px;
+        padding: 32px 36px;
+        position: relative;
+        overflow: hidden;
+        box-shadow: 0 6px 22px rgba(15, 23, 42, 0.06);
+    }
+    .official-sheet-watermark {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        max-width: 100%;
+        height: 240px;
+        opacity: 0.05;
+        pointer-events: none;
+        object-fit: contain;
+    }
+    @media screen and (max-width: 767.98px) {
+        .official-sheet {
+            padding: 18px 14px;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4 no-print">
+    <div>
+        <h4 class="page-title"><i class="bi bi-printer-fill text-success"></i> مولد الوثائق والإفادات والسندات الرسمية</h4>
+    </div>
+    <div class="d-flex gap-2">
+        <button type="button" onclick="window.print()" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-printer"></i> طباعة الوثيقة المعروضة
+        </button>
+    </div>
+</div>
+
+<!-- شريط اختيار نوع الوثيقة والطالب (GET) + اعتماد رقم مرجعي رسمي (POST) -->
+<div class="card-custom p-3 mb-4 no-print">
+    <div class="row g-3 align-items-end">
+        <div class="col-lg-8">
+            <form method="GET" class="row g-2 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label small fw-bold">نوع النموذج الرسمي</label>
+                    <select name="type" class="form-select" onchange="this.form.submit()">
+                        <option value="acceptance" {% if doc_type == 'acceptance' %}selected{% endif %}>إشعار قبول نهائي في السكن الجامعي</option>
+                        <option value="housing_form" {% if doc_type == 'housing_form' %}selected{% endif %}>إفادة إقامة ومحضر تسكين رسمي</option>
+                        <option value="clearance" {% if doc_type == 'clearance' %}selected{% endif %}>سند براءة ذمة وإخلاء طرف</option>
+                    </select>
+                </div>
+                {% if doc_type == 'acceptance' %}
+                <div class="col-md-7">
+                    <label class="form-label small fw-bold">اختر الطلب المقبول نهائياً</label>
+                    <select name="app_id" class="form-select" onchange="this.form.submit()">
+                        {% for a in applications %}
+                        <option value="{{ a.id }}" {% if application and a.id == application.id %}selected{% endif %}>
+                            {{ a.application_number }} — {{ a.student_name }} ({{ a.student_university_id }}) [{{ a.branch.name }}]
+                        </option>
+                        {% empty %}
+                        <option value="">-- لا توجد طلبات مقبولة نهائياً ضمن نطاقك --</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% else %}
+                <div class="col-md-7">
+                    <label class="form-label small fw-bold">اختر سجل الإقامة السكنية</label>
+                    <select name="res_id" class="form-select" onchange="this.form.submit()">
+                        {% for r in residencies %}
+                        <option value="{{ r.id }}" {% if residency and r.id == residency.id %}selected{% endif %}>
+                            {{ r.student_name }} ({{ r.student_university_id }}) — {{ r.building.name }} غرفة ({{ r.room.room_number }})
+                        </option>
+                        {% empty %}
+                        <option value="">-- لا توجد سجلات إقامة ضمن نطاقك --</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+            </form>
+        </div>
+
+        <div class="col-lg-4">
+            <form method="POST" class="d-flex gap-2 justify-content-lg-end">
+                {% csrf_token %}
+                <input type="hidden" name="doc_type" value="{{ doc_type }}">
+                {% if application %}<input type="hidden" name="application_id" value="{{ application.id }}">{% endif %}
+                {% if residency %}<input type="hidden" name="residency_id" value="{{ residency.id }}">{% endif %}
+                <button type="submit" class="btn btn-university w-100" {% if doc_type == 'acceptance' and not application %}disabled{% elif doc_type != 'acceptance' and not residency %}disabled{% endif %}>
+                    <i class="bi bi-patch-check-fill"></i> إصدار وتوثيق برقم مرجعي رسمي
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- معاينة الوثيقة الرسمية للطباعة A4 -->
+<div class="official-sheet mb-4">
+    <img src="/static/images/sanaa_university_logo.png" alt="شعار جامعة صنعاء" class="official-sheet-watermark">
+
+    <!-- الترويسة الرسمية -->
+    <div class="row align-items-center border-bottom border-2 border-success pb-3 mb-4 g-2">
+        <div class="col-12 col-sm-4 text-center text-sm-start small fw-bold">
+            <div>الجمهورية اليمنية</div>
+            <div>جامعة صنعاء — نيابة شؤون الطلاب</div>
+            <div>الإدارة العامة للإسكان الجامعي</div>
+        </div>
+        <div class="col-12 col-sm-4 text-center">
+            <img src="/static/images/sanaa_university_logo.png" alt="شعار الجامعة" style="width: 68px; height: 68px; object-fit: contain;">
+        </div>
+        <div class="col-12 col-sm-4 text-center text-sm-end small">
+            <div><span class="fw-bold">التاريخ:</span> {{ today|date:"Y/m/d" }}</div>
+            <div>
+                <span class="fw-bold">الرقم المرجعي:</span>
+                <code>{% if issued_doc %}{{ issued_doc.reference_number }}{% else %}معاينة قبل التوثيق{% endif %}</code>
+            </div>
+            <div><span class="fw-bold">العام السكني:</span> {{ current_academic_year.name|default:"-" }}</div>
+        </div>
+    </div>
+
+    {% if doc_type == 'acceptance' and application %}
+        <h5 class="text-center fw-bold text-success mb-4">إشعار قبول نهائي في السكن الجامعي</h5>
+        <p class="lh-lg">
+            تشهد الإدارة العامة للإسكان الجامعي بجامعة صنعاء بأن الطالب / الطالبة الموضحة بياناته أدناه قد استوفى كافة شروط الأهلية والمفاضلة والفحص الطبي والمراجعة الأمنية وسداد الرسوم المقررة في نظام (سار)، وصدر له قرار <strong>القبول النهائي</strong> للسكن الجامعي:
+        </p>
+        <div class="table-responsive"><table class="table table-bordered my-4">
+            <tbody>
+                <tr>
+                    <th class="bg-light" style="width: 22%;">الاسم الرباعي</th>
+                    <td class="fw-bold">{{ application.student_name }}</td>
+                    <th class="bg-light" style="width: 22%;">الرقم الجامعي</th>
+                    <td><code>{{ application.student_university_id }}</code></td>
+                </tr>
+                <tr>
+                    <th class="bg-light">رقم طلب التسكين</th>
+                    <td><code>{{ application.application_number }}</code></td>
+                    <th class="bg-light">الكلية والتخصص</th>
+                    <td>{{ application.college }} — {{ application.major }}</td>
+                </tr>
+                <tr>
+                    <th class="bg-light">الفرع السكني</th>
+                    <td>{{ application.branch.name }}</td>
+                    <th class="bg-light">الحالة المعتمدة</th>
+                    <td class="fw-bold text-success">{{ application.get_status_display }}</td>
+                </tr>
+            </tbody>
+        </table></div>
+    {% elif doc_type != 'acceptance' and residency %}
+        <h5 class="text-center fw-bold text-success mb-4">
+            {% if doc_type == 'clearance' %}سند براءة ذمة وإخلاء طرف سكني{% else %}إفادة إقامة ومحضر تسكين رسمي{% endif %}
+        </h5>
+        <p class="lh-lg">
+            {% if doc_type == 'clearance' %}
+                تفيد إدارة السكن الجامعي بجامعة صنعاء بإتمام إجراءات فحص العهد وتسليم المفاتيح والتحقق من الذمة المالية للمقيم الموضحة بياناته أدناه وفق السجلات الرسمية:
+            {% else %}
+                تشهد الإدارة العامة للإسكان الجامعي بجامعة صنعاء بأن الطالب / الطالبة الموضحة بياناته أدناه مقيد ومسكن رسمياً في مرافق السكن الجامعي وفق البيانات التالية:
+            {% endif %}
+        </p>
+        <div class="table-responsive"><table class="table table-bordered my-4">
+            <tbody>
+                <tr>
+                    <th class="bg-light" style="width: 22%;">الاسم الرباعي</th>
+                    <td class="fw-bold">{{ residency.student_name }}</td>
+                    <th class="bg-light" style="width: 22%;">الرقم الجامعي</th>
+                    <td><code>{{ residency.student_university_id }}</code></td>
+                </tr>
+                <tr>
+                    <th class="bg-light">الفرع والمبنى</th>
+                    <td>{{ residency.branch.name }} — {{ residency.building.name }}</td>
+                    <th class="bg-light">الغرفة والسرير</th>
+                    <td>غرفة ({{ residency.room.room_number }}) — سرير ({{ residency.bed.bed_number }})</td>
+                </tr>
+                <tr>
+                    <th class="bg-light">فترة الإقامة</th>
+                    <td>{{ residency.start_date|date:"Y/m/d" }} إلى {{ residency.end_date|date:"Y/m/d" }}</td>
+                    <th class="bg-light">حالة السجل</th>
+                    <td class="fw-bold">{{ residency.get_status_display }}</td>
+                </tr>
+            </tbody>
+        </table></div>
+    {% else %}
+        <div class="text-center py-5 text-muted">
+            <i class="bi bi-file-earmark-text fs-1 d-block mb-2 opacity-50"></i>
+            لا يوجد سجل طالب متاح ضمن هذا التصنيف حالياً لمعاينة الوثيقة.
+        </div>
+    {% endif %}
+
+    <div class="row mt-5 pt-3 text-center small fw-bold g-3">
+        <div class="col-12 col-sm-4">
+            <div>الموظف المختص</div>
+            <div class="text-muted mt-3">{{ user.get_full_name|default:user.username }}</div>
+        </div>
+        <div class="col-12 col-sm-4">
+            <div>مدير الفرع المختص</div>
+            <div class="text-muted mt-3">.........................</div>
+        </div>
+        <div class="col-12 col-sm-4">
+            <div>الختم الرسمي واعتماد الإدارة العامة</div>
+            <div class="text-muted mt-3">.........................</div>
+        </div>
+    </div>
+</div>
+
+<!-- سجل الوثائق الرسمية الصادرة والموثقة -->
+<div class="card-custom no-print">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-archive-fill"></i> سجل الوثائق الرسمية الصادرة بأرقام مرجعية ({{ recent_docs|length }})</h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>الرقم المرجعي</th>
+                    <th>نوع الوثيقة</th>
+                    <th>الطالب / الرقم الجامعي</th>
+                    <th>صدرت بواسطة</th>
+                    <th>تاريخ الإصدار</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in recent_docs %}
+                <tr>
+                    <td><code class="fw-bold text-success">{{ d.reference_number }}</code></td>
+                    <td><span class="badge bg-success-subtle text-success border border-success-subtle">{{ d.get_doc_category_display }}</span></td>
+                    <td>
+                        <div class="fw-bold">{{ d.student.full_name }}</div>
+                        <div class="small text-muted"><code>{{ d.student.university_id }}</code></div>
+                    </td>
+                    <td class="small">{{ d.issued_by.get_full_name|default:d.issued_by.username }}</td>
+                    <td class="small text-muted">{{ d.issued_at|date:"Y/m/d H:i" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center py-4 text-muted small">لم يتم توثيق وثائق صادرة برقم مرجعي بعد.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

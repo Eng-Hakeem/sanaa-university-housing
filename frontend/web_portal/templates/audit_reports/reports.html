@@ -1,0 +1,640 @@
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}{{ current_report_title }} - سكن جامعة صنعاء{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* تنسيقات الطباعة الرسمية والمستندات */
+    @media print {
+        body {
+            background-color: #fff !important;
+            font-size: 12px !important;
+            color: #000 !important;
+        }
+        .sidebar, .top-navbar, .defense-bar, .no-print, .nav-pills {
+            display: none !important;
+        }
+        .main-wrapper {
+            margin-right: 0 !important;
+            padding: 0 !important;
+        }
+        .content-body {
+            padding: 0 !important;
+        }
+        .report-printable-area {
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            width: 100% !important;
+        }
+        .table {
+            border-color: #333 !important;
+            font-size: 11px !important;
+        }
+        .table thead th {
+            background-color: #e2e8f0 !important;
+            color: #000 !important;
+            border-bottom: 2px solid #000 !important;
+        }
+        .card-custom {
+            border: 1px solid #999 !important;
+            box-shadow: none !important;
+            break-inside: avoid;
+        }
+        .stamp-box {
+            border: 2px dashed #0D5C3A !important;
+            color: #0D5C3A !important;
+        }
+    }
+
+    .report-printable-area {
+        background-color: #fff;
+        border-radius: 12px;
+        padding: 30px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+        border: 1px solid #E2E8F0;
+        margin-bottom: 30px;
+    }
+
+    .official-header {
+        border-bottom: 2px solid var(--primary-green);
+        padding-bottom: 16px;
+        margin-bottom: 24px;
+    }
+
+    .official-footer {
+        margin-top: 40px;
+        padding-top: 20px;
+        border-top: 1px dashed #cbd5e1;
+        break-inside: avoid;
+    }
+
+    .stamp-box {
+        width: 130px;
+        height: 130px;
+        border: 2px dashed #0D5C3A;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #0D5C3A;
+        font-weight: bold;
+        font-size: 12px;
+        text-align: center;
+        margin: 0 auto;
+    }
+
+    @media screen and (max-width: 767.98px) {
+        .report-printable-area {
+            padding: 16px 12px;
+        }
+        .official-header-flex {
+            flex-direction: column;
+            text-align: center !important;
+            gap: 12px;
+        }
+        .official-header-flex > div {
+            min-width: 0 !important;
+            text-align: center !important;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- شريط العنوان وأزرار الطباعة والتحميل كـ PDF (يُخفى عند الطباعة) -->
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
+    <div>
+        <h4 class="fw-bold mb-1" style="color: var(--primary-green);">
+            <i class="bi bi-file-earmark-bar-graph me-2"></i> منظومة التقارير المتقدمة المنسقة
+        </h4>
+        <small class="text-muted">طباعة وتصدير التقارير الرسمية بهوية جامعة صنعاء بصيغة PDF</small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="?type={{ report_type }}&year={{ selected_year_id }}&branch={{ selected_branch_id }}&export=xlsx" class="btn btn-success btn-sm">
+            <i class="bi bi-file-earmark-excel-fill me-1"></i> تصدير Excel (.xlsx)
+        </a>
+        <button onclick="window.print()" class="btn btn-university btn-sm">
+            <i class="bi bi-printer-fill me-1"></i> طباعة التقرير المنسق
+        </button>
+        <button onclick="downloadReportPDF()" class="btn btn-danger btn-sm" id="btnDownloadPDF">
+            <i class="bi bi-file-earmark-pdf-fill me-1"></i> تحميل كـ PDF
+        </button>
+    </div>
+</div>
+
+<!-- شريط الفلترة الخادمية حسب العام والفرع -->
+<div class="card-custom p-3 mb-3 no-print">
+    <form method="GET" class="row g-2 align-items-end">
+        <input type="hidden" name="type" value="{{ report_type }}">
+        <div class="col-md-4">
+            <label class="form-label small fw-bold mb-1">العام السكني</label>
+            <select name="year" class="form-select form-select-sm">
+                {% for y in academic_years %}
+                <option value="{{ y.id }}" {% if selected_year_id == y.id|stringformat:"s" %}selected{% endif %}>{{ y.name }} ({{ y.get_status_display }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-4">
+            <label class="form-label small fw-bold mb-1">الفرع السكني</label>
+            <select name="branch" class="form-select form-select-sm">
+                <option value="">جميع الفروع المخول بها</option>
+                {% for br in branches %}
+                <option value="{{ br.id }}" {% if selected_branch_id == br.id|stringformat:"s" %}selected{% endif %}>{{ br.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-university btn-sm w-100"><i class="bi bi-funnel me-1"></i> تطبيق الفلتر</button>
+        </div>
+    </form>
+</div>
+
+<!-- تبويبات التقارير الستة (تُخفى عند الطباعة) -->
+<ul class="nav nav-pills mb-4 gap-2 bg-white p-2 rounded-3 border shadow-sm flex-wrap no-print">
+    <li class="nav-item">
+        <a class="nav-link {% if report_type == 'occupancy' %}active bg-success text-white{% else %}text-dark{% endif %}" href="?type=occupancy">
+            <i class="bi bi-buildings me-1"></i> 1. الإشغال والتسكين
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if report_type == 'admissions' %}active bg-success text-white{% else %}text-dark{% endif %}" href="?type=admissions">
+            <i class="bi bi-person-check me-1"></i> 2. إحصاءات القبول والمفاضلة
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if report_type == 'attendance' %}active bg-success text-white{% else %}text-dark{% endif %}" href="?type=attendance">
+            <i class="bi bi-clipboard-check me-1"></i> 3. كشف الحضور والغياب
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if report_type == 'appeals' %}active bg-success text-white{% else %}text-dark{% endif %}" href="?type=appeals">
+            <i class="bi bi-patch-question me-1"></i> 4. التظلمات والاعتراضات
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if report_type == 'saar' %}active bg-success text-white{% else %}text-dark{% endif %}" href="?type=saar">
+            <i class="bi bi-wallet2 me-1"></i> 5. حوافظ سار المالية
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link {% if report_type == 'violations' %}active bg-success text-white{% else %}text-dark{% endif %}" href="?type=violations">
+            <i class="bi bi-exclamation-octagon me-1"></i> 6. الغرامات والتسويات
+        </a>
+    </li>
+</ul>
+
+<!-- مساحة التقرير الرسمية المنسقة للطباعة والتصدير كـ PDF -->
+<div class="report-printable-area" id="printableReportSheet">
+    
+    <!-- الترويسة الرسمية بهوية جامعة صنعاء والمراسلات الرسمية -->
+    <div class="official-header mb-4 pb-3 border-bottom border-2 border-success">
+        <div class="d-flex justify-content-between align-items-center official-header-flex">
+            <!-- يمين: ترويسة الدولة والجامعة مصفوفة بوسط الكتلة اليمين -->
+            <div class="text-center" style="max-width: 100%;">
+                <div class="fw-bold mb-1 text-dark" style="font-size: 14px;">الجمهورية اليمنية</div>
+                <div class="fw-bold mb-1 text-dark" style="font-size: 13px;">وزارة التعليم العالي والبحث العلمي</div>
+                <div class="fw-bold mb-1" style="font-size: 16px; color: var(--primary-green);">جامعة صنعاء</div>
+                <div class="text-muted fw-bold" style="font-size: 11.5px;">نيابة شؤون الطلاب - الإدارة العامة للإسكان الجامعي</div>
+            </div>
+
+            <!-- الوسط: شعار جامعة صنعاء -->
+            <div class="text-center px-3">
+                <img src="/static/images/sanaa_university_logo.png" alt="شعار جامعة صنعاء" style="width: 85px; height: 85px; object-fit: contain;">
+            </div>
+
+            <!-- يسار: بيانات التوثيق والتاريخ -->
+            <div class="text-start" style="font-size: 12px; max-width: 100%; line-height: 1.7;">
+                <div><span class="text-muted">الرقم المرجعي:</span> <strong class="font-monospace">SU-REP-{{ report_type|upper }}-2026</strong></div>
+                <div><span class="text-muted">التاريخ:</span> <strong>{{ generation_time|date:"Y-m-d H:i" }}</strong></div>
+                <div><span class="text-muted">العام الجامعي:</span> <strong>{{ current_year.name|default:"2026/2027م" }}</strong></div>
+                <div><span class="text-muted">المستخرج:</span> <strong>{{ user.get_full_name|default:user.username }}</strong></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- عنوان التقرير -->
+    <div class="text-center my-3">
+        <h4 class="fw-bold" style="color: var(--primary-green);">{{ current_report_title }}</h4>
+        <div class="badge bg-success-subtle text-success border px-3 py-1 mt-1">
+            العام الجامعي المعتمد: {{ current_year.name|default:"2026/2027م" }}
+        </div>
+    </div>
+
+    <!-- محتويات التقرير المحددة بحسب التبويب -->
+
+    <!-- 1. تقرير التسكين والإشغال -->
+    {% if report_type == 'occupancy' %}
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">إجمالي الإقامات</small>
+                <h4 class="fw-bold text-success my-1">{{ total_residencies_count }}</h4>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">الإقامات النشطة فعلياً</small>
+                <h4 class="fw-bold text-primary my-1">{{ active_residencies_count }}</h4>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">الفروع النشطة</small>
+                <h4 class="fw-bold text-warning my-1">{{ branches.count }}</h4>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">حالة التقرير</small>
+                <h4 class="fw-bold text-info my-1">معتمد</h4>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped align-middle text-center">
+            <thead class="table-success">
+                <tr>
+                    <th>#</th>
+                    <th>الرقم الجامعي</th>
+                    <th>اسم الطالب الرباعي</th>
+                    <th>الفرع</th>
+                    <th>المبنى</th>
+                    <th>الغرفة</th>
+                    <th>السرير</th>
+                    <th>تاريخ التسكين</th>
+                    <th>الحالة</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for res in residencies %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td class="fw-bold font-monospace">{{ res.student_university_id }}</td>
+                    <td class="text-end fw-bold">{{ res.student_name }}</td>
+                    <td>{{ res.branch.name }}</td>
+                    <td>{{ res.building.name }}</td>
+                    <td>غرفة {{ res.room.room_number }}</td>
+                    <td>سرير {{ res.bed.bed_number }}</td>
+                    <td>{{ res.start_date }}</td>
+                    <td>
+                        <span class="badge {% if res.status == 'ACTIVE' %}bg-success{% else %}bg-secondary{% endif %}">
+                            {{ res.get_status_display }}
+                        </span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="9" class="text-center py-4 text-muted">لا توجد سجلات إقامة مسجلة حالياً.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 2. تقرير إحصاءات القبول والمفاضلة -->
+    {% elif report_type == 'admissions' %}
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">إجمالي الطلبات</small>
+                <h4 class="fw-bold text-primary my-1">{{ total_apps }}</h4>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">المقبولون نهائياً</small>
+                <h4 class="fw-bold text-success my-1">{{ accepted_apps }}</h4>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">الطلبات المرفوضة</small>
+                <h4 class="fw-bold text-danger my-1">{{ rejected_apps }}</h4>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">متوسط المفاضلة</small>
+                <h4 class="fw-bold text-warning my-1">{{ avg_merit }}%</h4>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-3">
+        <div class="col-12 col-lg-6">
+            <h6 class="fw-bold text-success border-bottom pb-2">توزيع الطلبات بحسب الحالة الإجرائية:</h6>
+            <div class="table-responsive"><table class="table table-bordered text-center align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>الحالة</th>
+                        <th>عدد الطلبات</th>
+                        <th>النسبة التقديرية</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in apps_by_status %}
+                    <tr>
+                        <td class="fw-bold">{{ item.status_label }}</td>
+                        <td>{{ item.count }}</td>
+                        <td>
+                            {% if total_apps > 0 %}{% widthratio item.count total_apps 100 %}%{% else %}0%{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table></div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <h6 class="fw-bold text-success border-bottom pb-2">توزيع الطلبات بحسب الفرع الجامعي:</h6>
+            <div class="table-responsive"><table class="table table-bordered text-center align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>الفرع</th>
+                        <th>عدد الطلبات</th>
+                        <th>النسبة</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in apps_by_branch %}
+                    <tr>
+                        <td class="fw-bold text-success">{{ item.branch__name }}</td>
+                        <td>{{ item.count }}</td>
+                        <td>
+                            {% if total_apps > 0 %}{% widthratio item.count total_apps 100 %}%{% else %}0%{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table></div>
+        </div>
+    </div>
+
+    <!-- 3. تقرير كشف الحضور والغياب -->
+    {% elif report_type == 'attendance' %}
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">كشف اليوم ({{ today }})</small>
+                <h4 class="fw-bold text-primary my-1">{{ total_attendance }}</h4>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">إجمالي الحاضرين</small>
+                <h4 class="fw-bold text-success my-1">{{ today_present }}</h4>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">إجمالي الغائبين</small>
+                <h4 class="fw-bold text-danger my-1">{{ today_absent }}</h4>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">إجازات سارية</small>
+                <h4 class="fw-bold text-info my-1">{{ today_on_leave }}</h4>
+            </div>
+        </div>
+    </div>
+
+    <div class="border rounded p-3 mb-3 bg-light">
+        <div class="d-flex justify-content-between mb-2">
+            <strong class="text-success">مؤشر نسبة الحضور الإجمالية لليوم:</strong>
+            <strong class="text-success">
+                {% if total_attendance > 0 %}{% widthratio today_present total_attendance 100 %}%{% else %}0%{% endif %}
+            </strong>
+        </div>
+        <div class="progress" style="height: 20px;">
+            <div class="progress-bar bg-success" style="width: {% if total_attendance > 0 %}{% widthratio today_present total_attendance 100 %}{% else %}0{% endif %}%;">
+                حضور ({{ today_present }})
+            </div>
+            <div class="progress-bar bg-info" style="width: {% if total_attendance > 0 %}{% widthratio today_on_leave total_attendance 100 %}{% else %}0{% endif %}%;">
+                إجازة ({{ today_on_leave }})
+            </div>
+            <div class="progress-bar bg-danger" style="width: {% if total_attendance > 0 %}{% widthratio today_absent total_attendance 100 %}{% else %}0{% endif %}%;">
+                غياب ({{ today_absent }})
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. تقرير التظلمات والاعتراضات -->
+    {% elif report_type == 'appeals' %}
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">إجمالي التظلمات</small>
+                <h4 class="fw-bold text-primary my-1">{{ appeals_total }}</h4>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">قيد النظر</small>
+                <h4 class="fw-bold text-warning my-1">{{ appeals_pending }}</h4>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">التظلمات المقبولة</small>
+                <h4 class="fw-bold text-success my-1">{{ appeals_accepted }}</h4>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="card-custom p-2 text-center bg-light border">
+                <small class="text-muted fw-bold">المرفوضة</small>
+                <h4 class="fw-bold text-danger my-1">{{ appeals_rejected }}</h4>
+            </div>
+        </div>
+    </div>
+
+    <div class="table-responsive"><table class="table table-bordered text-center align-middle">
+        <thead class="table-light">
+            <tr>
+                <th>نوع التظلم</th>
+                <th>عدد الحالات</th>
+                <th>حالة البت المعتمدة</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in appeals_by_type %}
+            <tr>
+                <td class="fw-bold">
+                    {% if item.appeal_type == 'MEDICAL' %}تظلم واعتراض على نتيجة الفحص الطبي
+                    {% elif item.appeal_type == 'SECURITY' %}تظلم على قرار الرفض والملاحظة الأمنية
+                    {% elif item.appeal_type == 'VIOLATION' %}تظلم على مخالفة أو عقوبة سكنية
+                    {% else %}طلب استثناء أو تظلم إداري خاص{% endif %}
+                </td>
+                <td class="fw-bold">{{ item.count }}</td>
+                <td>صلاحية حصرية لمسؤول النظام وشؤون الطلاب</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="3" class="text-center py-3 text-muted">لا توجد تظلمات مسجلة.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table></div>
+
+    <!-- 5. تقرير حوافظ سار المالية -->
+    {% elif report_type == 'saar' %}
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped text-center align-middle">
+            <thead class="table-success">
+                <tr>
+                    <th>#</th>
+                    <th>رقم الحافظة الإلكتروني</th>
+                    <th>اسم الطالب الرباعي</th>
+                    <th>الرقم الجامعي</th>
+                    <th>المبلغ (ر.ي)</th>
+                    <th>قناة السداد</th>
+                    <th>مرجع سار</th>
+                    <th>تاريخ الانتهاء</th>
+                    <th>حالة السداد</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in hafithas %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td class="fw-bold font-monospace">{{ h.hafitha_number }}</td>
+                    <td class="text-end fw-bold">{{ h.application.student_name }}</td>
+                    <td class="font-monospace">{{ h.application.student_university_id }}</td>
+                    <td class="fw-bold text-success">{{ h.amount }} ر.ي</td>
+                    <td>{{ h.payment_channel }}</td>
+                    <td class="font-monospace">{{ h.saar_transaction_ref|default:"-" }}</td>
+                    <td>{{ h.expires_at }}</td>
+                    <td>
+                        <span class="badge {% if h.status == 'PAID' %}bg-success{% elif h.status == 'EXPIRED' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                            {{ h.get_status_display }}
+                        </span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="9" class="text-center py-4 text-muted">لا توجد حوافظ رسوم مسجلة.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- 6. تقرير الغرامات والتسويات -->
+    {% elif report_type == 'violations' %}
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped text-center align-middle">
+            <thead class="table-success">
+                <tr>
+                    <th>#</th>
+                    <th>اسم الطالب الرباعي</th>
+                    <th>الرقم الجامعي</th>
+                    <th>الفرع</th>
+                    <th>نوع المخالفة السكنية</th>
+                    <th>مبلغ الغرامة (ر.ي)</th>
+                    <th>حالة التسوية</th>
+                    <th>تاريخ الرصد</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for v in violations %}
+                <tr>
+                    <td>{{ forloop.counter }}</td>
+                    <td class="text-end fw-bold">{{ v.student_name }}</td>
+                    <td class="font-monospace">{{ v.student_university_id }}</td>
+                    <td>{{ v.branch.name }}</td>
+                    <td>{{ v.get_violation_type_display }}</td>
+                    <td class="fw-bold text-danger">{{ v.fine_amount }} ر.ي</td>
+                    <td>
+                        <span class="badge {% if v.settlement_status == 'SETTLED' %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                            {{ v.get_settlement_status_display }}
+                        </span>
+                    </td>
+                    <td>{{ v.created_at|date:"Y-m-d H:i" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="8" class="text-center py-4 text-muted">لا توجد مخالفات مسجلة.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    <!-- التذييل الرسمي والتوقيعات والختم المعتمد -->
+    <div class="official-footer">
+        <div class="row align-items-center text-center g-3">
+            <div class="col-12 col-sm-4">
+                <div class="fw-bold mb-3" style="font-size: 13px;">المعد / مستخرج التقرير</div>
+                <div class="text-muted" style="font-size: 12px;">{{ user.get_full_name|default:user.username }}</div>
+                <small class="text-muted">({{ user.get_role_display }})</small>
+            </div>
+            <div class="col-12 col-sm-4">
+                <div class="stamp-box">
+                    ختم الإدارة العامة<br>للإسكان الطلابي<br>جامعة صنعاء
+                </div>
+            </div>
+            <div class="col-12 col-sm-4">
+                <div class="fw-bold mb-3" style="font-size: 13px;">مدير عام الإسكان الجامعي</div>
+                <div class="text-muted" style="font-size: 12px;">أ.د. محمد الشميري</div>
+                <div class="mt-2 text-muted" style="font-size: 11px;">التوقيع: .....................</div>
+            </div>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- مكتبة html2pdf.js المحلية المعتمدة لتصدير تقارير PDF بدون الحاجة للإنترنت -->
+<script src="/static/vendor/js/html2pdf.bundle.min.js"></script>
+
+<script>
+function downloadReportPDF() {
+    const btn = document.getElementById('btnDownloadPDF');
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status"></span> جاري التحميل...';
+    btn.disabled = true;
+
+    const element = document.getElementById('printableReportSheet');
+    const reportType = "{{ report_type }}";
+    const dateStr = "{{ today|date:'Y_m_d' }}";
+    const filename = `تقرير_${reportType}_جامعة_صنعاء_${dateStr}.pdf`;
+
+    // نسخ العنصر لمعالجته بدون التأثر بـ responsive container
+    const clonedElement = element.cloneNode(true);
+    clonedElement.style.padding = '25px';
+    clonedElement.style.background = '#ffffff';
+    clonedElement.style.width = '100%';
+    clonedElement.style.boxShadow = 'none';
+    clonedElement.style.border = 'none';
+
+    const isLandscape = (reportType === 'occupancy' || reportType === 'saar' || reportType === 'violations' || reportType === 'admissions');
+
+    const opt = {
+        margin: [6, 6, 6, 6],
+        filename: filename,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { 
+            scale: 2, 
+            useCORS: true,
+            allowTaint: true,
+            letterRendering: true,
+            logging: false
+        },
+        jsPDF: { 
+            unit: 'mm', 
+            format: 'a4', 
+            orientation: isLandscape ? 'landscape' : 'portrait'
+        },
+        pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+    };
+
+    html2pdf().set(opt).from(clonedElement).save().then(() => {
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+    }).catch(err => {
+        console.error('Error generating PDF:', err);
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+        // بديل تلقائي في حالة منع المتصفح للتنزيل المباشر
+        window.print();
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends 'base/base.html' %}
+
+{% block title %}الفحوصات والاعتماد - بوابة الطالب{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <h4 class="page-title"><i class="bi bi-clipboard2-pulse text-success"></i> الفحوصات والاعتماد</h4>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'student_portal_clearance' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-folder-check"></i> وثائق الطلب
+        </a>
+        <a href="{% url 'student_vouchers' %}" class="btn btn-gold btn-sm">
+            <i class="bi bi-wallet2"></i> حافظة الرسوم
+        </a>
+    </div>
+</div>
+
+{% if p.application %}
+<div class="row g-3">
+    <div class="col-12 col-lg-5">
+        <div class="card-custom mb-0 h-100">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-shield-plus text-success"></i> نتيجة الفحص الطبي والأمني</h5>
+            </div>
+            <div class="p-3 small">
+                <div class="p-3 border rounded-3 mb-3 bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="fw-bold"><i class="bi bi-hospital text-success me-1"></i> الفحص الطبي ({{ p.application.medical_hospital }})</div>
+                    <span class="badge bg-success-subtle text-success border px-2 py-1">{{ p.application.medical_status_display }}</span>
+                </div>
+                <div class="p-3 border rounded-3 bg-light d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <div class="fw-bold"><i class="bi bi-shield-lock text-primary me-1"></i> الموافقة الأمنية</div>
+                    <span class="badge bg-primary-subtle text-primary border px-2 py-1">{{ p.application.security_status_display }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-7">
+        <div class="card-custom mb-0 h-100">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-clock-history"></i> سجل مراحل الطلب</h5>
+            </div>
+            <div class="p-3">
+                {% for h in p.application.status_history %}
+                <div class="p-2 border-bottom small">
+                    <div class="d-flex justify-content-between gap-2">
+                        <strong>{{ h.to_status_display }}</strong>
+                        <span class="text-muted text-nowrap">{{ h.changed_at|slice:":16" }}</span>
+                    </div>
+                    <div class="text-muted">{{ h.reason|default:"انتقال مرحلي موثق" }}</div>
+                </div>
+                {% empty %}
+                <div class="text-center text-muted small py-4">الطلب في مرحلته الحالية.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="card-custom p-5 text-center">
+    <h6 class="fw-bold">لا يوجد طلب تسكين مقدم حالياً</h6>
+    <a href="{% url 'student_portal_apply' %}" class="btn btn-university btn-sm mt-2">تقديم طلب</a>
+</div>
+{% endif %}
+{% endblock %}

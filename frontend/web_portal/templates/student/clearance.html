@@ -1,0 +1,79 @@
+{% extends 'base/base.html' %}
+
+{% block title %}وثائق الطلب - بوابة الطالب{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <h4 class="page-title"><i class="bi bi-folder-check text-success"></i> وثائق الطلب وإثبات الهوية</h4>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a href="{% url 'student_checks' %}" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-clipboard2-pulse"></i> الفحوصات والاعتماد
+        </a>
+        <a href="{% url 'student_vouchers' %}" class="btn btn-gold btn-sm">
+            <i class="bi bi-wallet2"></i> حافظة الرسوم
+        </a>
+    </div>
+</div>
+
+{% if p.application %}
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-files text-success"></i> مرفقات الطلب (<code>{{ p.application.application_number }}</code>)</h5>
+        <span class="badge bg-success-subtle text-success border">المرحلة {{ p.application.current_step }} / 8</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>الوثيقة</th>
+                    <th>الحالة</th>
+                    <th>رفع / تحديث</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for d in p.application.documents %}
+                <tr>
+                    <td>
+                        <div class="fw-bold">{{ d.title }}</div>
+                        {% if d.reject_reason %}
+                        <div class="small text-danger fw-semibold mt-1"><i class="bi bi-exclamation-circle"></i> {{ d.reject_reason }}</div>
+                        {% endif %}
+                        {% if d.active_version %}
+                        <a href="{% url 'download_document_version' d.active_version.id %}?inline=1" target="_blank" class="small text-success text-decoration-none d-inline-block mt-1">
+                            <i class="bi bi-eye"></i> معاينة
+                        </a>
+                        {% endif %}
+                    </td>
+                    <td class="text-nowrap">
+                        {% if d.version > 0 %}<span class="badge bg-light text-dark border">v{{ d.version }}</span>{% endif %}
+                        <span class="badge {% if d.status == 'APPROVED' %}bg-success{% elif d.status == 'REJECTED' or d.status == 'REQUIRED_EXTRA' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
+                            {{ d.status_display }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if d.status == 'REJECTED' or d.status == 'REQUIRED_EXTRA' or d.version == 0 %}
+                        <form method="POST" enctype="multipart/form-data" class="d-flex flex-wrap flex-sm-nowrap gap-1 align-items-center">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="upload_document">
+                            <input type="hidden" name="doc_id" value="{{ d.id }}">
+                            <input type="file" name="document_file" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" required>
+                            <button type="submit" class="btn btn-sm btn-university flex-shrink-0">رفع</button>
+                        </form>
+                        {% else %}
+                        <span class="small text-muted"><i class="bi bi-lock-fill text-success"></i> مجمّدة أثناء المراجعة</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="card-custom p-5 text-center">
+    <i class="bi bi-folder-x fs-1 text-muted d-block mb-2"></i>
+    <h6 class="fw-bold">لا يوجد طلب تسكين مقدم حالياً</h6>
+    <a href="{% url 'student_portal_apply' %}" class="btn btn-university btn-sm mt-2">تقديم طلب</a>
+</div>
+{% endif %}
+{% endblock %}

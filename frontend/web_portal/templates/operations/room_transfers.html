@@ -1,0 +1,151 @@
+{% extends 'base/base.html' %}
+
+{% block title %}المناقلة وتغيير الغرف والأسرة - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <div>
+        <h4 class="page-title"><i class="bi bi-arrow-left-right text-success"></i> المناقلة الذرية وتغيير الغرف والأسرة</h4>
+    </div>
+    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+        الأسرة الشاغرة المتاحة للنقل: {{ available_beds|length }}
+    </span>
+</div>
+
+<div class="row g-4">
+    <!-- نموذج تسجيل طلب مناقلة -->
+    <div class="col-lg-4">
+        <div class="card-custom">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-plus-circle-fill"></i> تسجيل طلب مناقلة / نقل</h5>
+            </div>
+            <div class="p-4">
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="create_transfer">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">الطالب المقيم وموقعه الحالي <span class="text-danger">*</span></label>
+                        <select name="residency_id" class="form-select" required>
+                            <option value="">-- اختر الطالب المقيم --</option>
+                            {% for r in active_residencies %}
+                            <option value="{{ r.id }}">
+                                {{ r.student_name }} ({{ r.student_university_id }}) — {{ r.building.name }} غرفة {{ r.room.room_number }} [سرير {{ r.bed.bed_number }}]
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">السرير الشاغر المستهدف <span class="text-danger">*</span></label>
+                        <select name="target_bed_id" class="form-select" required>
+                            <option value="">-- اختر السرير المستهدف --</option>
+                            {% for b in available_beds %}
+                            <option value="{{ b.id }}">
+                                {{ b.room.building.branch.name }} — {{ b.room.building.name }} / غرفة ({{ b.room.room_number }}) — سرير ({{ b.bed_number }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">مبررات طلب النقل <span class="text-danger">*</span></label>
+                        <textarea name="reason" class="form-control" rows="3" required placeholder="اذكر سبب المناقلة أو التوجيه الصحي/التشغيلي..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-university w-100">
+                        <i class="bi bi-send-check"></i> قيد طلب المناقلة
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- سجل طلبات المناقلة -->
+    <div class="col-lg-8">
+        <div class="card-custom">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-clock-history"></i> سجل طلبات المناقلة وحركات النقل ({{ transfers|length }})</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>الطالب المقيم</th>
+                            <th>الموقع السابق</th>
+                            <th>الموقع المستهدف</th>
+                            <th>الحالة</th>
+                            <th class="text-center">الإجراء</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for t in transfers %}
+                        <tr>
+                            <td class="fw-bold">#{{ t.id }}</td>
+                            <td>
+                                <div class="fw-bold">{{ t.residency.student_name }}</div>
+                                <div class="small text-muted"><code>{{ t.residency.student_university_id }}</code></div>
+                                <div class="small text-muted">{{ t.reason|truncatechars:45 }}</div>
+                            </td>
+                            <td class="small">
+                                <div class="fw-bold">{{ t.source_building.name }}</div>
+                                <div class="text-muted">غرفة ({{ t.source_room.room_number }}) • سرير ({{ t.source_bed.bed_number }})</div>
+                            </td>
+                            <td class="small">
+                                <div class="fw-bold text-primary">{{ t.target_building.name }}</div>
+                                <div class="text-muted">غرفة ({{ t.target_room.room_number }}) • سرير ({{ t.target_bed.bed_number }})</div>
+                            </td>
+                            <td>
+                                {% if t.status == 'APPROVED' %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle-fill"></i> تم النقل الذري</span>
+                                {% elif t.status == 'REJECTED' %}
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle" title="{{ t.reject_reason }}"><i class="bi bi-x-circle-fill"></i> مرفوض</span>
+                                {% elif t.status == 'CANCELLED' %}
+                                <span class="badge bg-secondary-subtle text-secondary">ملغي</span>
+                                {% else %}
+                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle"><i class="bi bi-hourglass-split"></i> قيد الاعتماد</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                {% if t.status == 'PENDING' %}
+                                <div class="d-flex justify-content-center gap-1 flex-wrap">
+                                    <form method="POST" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="approve">
+                                        <input type="hidden" name="transfer_id" value="{{ t.id }}">
+                                        <button type="submit" class="btn btn-sm btn-success">
+                                            <i class="bi bi-check2-circle"></i> تنفيذ النقل
+                                        </button>
+                                    </form>
+                                    <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="collapse" data-bs-target="#rejTr{{ t.id }}">
+                                        <i class="bi bi-x-lg"></i> رفض
+                                    </button>
+                                </div>
+                                <div class="collapse mt-2" id="rejTr{{ t.id }}">
+                                    <form method="POST" class="d-flex gap-1">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="reject">
+                                        <input type="hidden" name="transfer_id" value="{{ t.id }}">
+                                        <input type="text" name="reject_reason" class="form-control form-control-sm" placeholder="سبب الرفض..." required>
+                                        <button type="submit" class="btn btn-sm btn-danger">تأكيد</button>
+                                    </form>
+                                </div>
+                                {% elif t.status == 'APPROVED' %}
+                                <span class="small text-success fw-bold">{{ t.executed_at|date:"Y/m/d" }}</span>
+                                {% else %}
+                                <span class="small text-muted">{{ t.reject_reason|default:"-"|truncatechars:25 }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i class="bi bi-arrow-left-right fs-2 d-block mb-2 opacity-50"></i>
+                                لا توجد طلبات مناقلة مسجلة حالياً.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,543 @@
+{% extends 'base/base.html' %}
+
+{% block title %}إدارة المستخدمين والصلاحيات والنطاقات - إدارة السكن الجامعي{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <h4 class="page-title"><i class="bi bi-people text-success"></i> حسابات الموظفين والصلاحيات</h4>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'student_password_requests' %}" class="btn btn-outline-warning text-dark btn-sm">
+            <i class="bi bi-key-fill"></i> كلمات مرور الطلاب
+            {% if pending_reset_count > 0 %}<span class="badge bg-danger ms-1">{{ pending_reset_count }}</span>{% endif %}
+        </a>
+        <button class="btn btn-university btn-sm" data-bs-toggle="modal" data-bs-target="#createUserModal">
+            <i class="bi bi-person-plus-fill"></i> موظف جديد
+        </button>
+    </div>
+</div>
+
+<!-- بطاقات إحصائية دقيقة -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card-custom p-3 mb-0 h-100 border-start border-4 border-success">
+            <small class="text-muted fw-bold">إجمالي حسابات الموظفين</small>
+            <h3 class="fw-bold my-1 text-success">{{ total_users_count }}</h3>
+            <small class="text-muted">حساب موظف مسجل بالمنصة</small>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card-custom p-3 mb-0 h-100 border-start border-4 border-primary">
+            <small class="text-muted fw-bold">الحسابات النشطة فعلياً</small>
+            <h3 class="fw-bold my-1 text-primary">{{ active_users_count }}</h3>
+            <small class="text-success"><i class="bi bi-check-circle"></i> مفعل وجاهز للعمل</small>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card-custom p-3 mb-0 h-100 border-start border-4 border-danger">
+            <small class="text-muted fw-bold">طلبات استعادة كلمة المرور</small>
+            <h3 class="fw-bold my-1 {% if pending_reset_count > 0 %}text-danger{% else %}text-secondary{% endif %}">{{ pending_reset_count }}</h3>
+            <small class="text-muted">الافتراضية المعتمدة: <code class="fw-bold text-dark">{{ default_reset_password }}</code></small>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-xl-3">
+        <div class="card-custom p-3 mb-0 h-100 border-start border-4 border-warning">
+            <small class="text-muted fw-bold">حسابات الطلاب المسجلين</small>
+            <h3 class="fw-bold my-1 text-warning">{{ total_students_count }}</h3>
+            <small class="text-muted">{{ total_roles_count }} أدوار معيارية بالنظام</small>
+        </div>
+    </div>
+</div>
+
+<!-- شريط تبديل المهام لتفادي ازدحام الجداول الثلاثة في شاشة واحدة -->
+<ul class="nav nav-pills mb-3 gap-2 bg-white p-2 rounded-3 border" role="tablist">
+    <li class="nav-item flex-fill" role="presentation">
+        <button class="nav-link {% if not student_query and pending_reset_count == 0 %}active{% endif %} w-100 fw-bold" data-bs-toggle="pill" data-bs-target="#paneStaffAccounts" type="button" role="tab">
+            <i class="bi bi-person-lines-fill me-1"></i> حسابات الموظفين ({{ total_users_count }})
+        </button>
+    </li>
+    <li class="nav-item flex-fill" role="presentation">
+        <button class="nav-link {% if student_query %}active{% endif %} w-100 fw-bold" data-bs-toggle="pill" data-bs-target="#paneStudentAccounts" type="button" role="tab">
+            <i class="bi bi-mortarboard-fill me-1"></i> حسابات الطلاب
+        </button>
+    </li>
+    <li class="nav-item flex-fill" role="presentation">
+        <button class="nav-link {% if not student_query and pending_reset_count > 0 %}active{% endif %} w-100 fw-bold" data-bs-toggle="pill" data-bs-target="#paneResetRequests" type="button" role="tab">
+            <i class="bi bi-key-fill me-1"></i> طلبات كلمة المرور
+            {% if pending_reset_count > 0 %}<span class="badge bg-danger ms-1">{{ pending_reset_count }}</span>{% endif %}
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+<div class="tab-pane fade {% if not student_query and pending_reset_count > 0 %}show active{% endif %}" id="paneResetRequests" role="tabpanel">
+<!-- قسم طلبات استعادة كلمة المرور الواردة من الطلاب والمستخدمين -->
+<div class="card-custom border {% if pending_reset_count > 0 %}border-warning shadow-sm{% endif %} mb-4">
+    <div class="card-header-custom">
+        <h5>
+            <i class="bi bi-key-fill text-warning me-1"></i>
+            طلبات استعادة كلمة المرور الواردة (نسيت كلمة المرور)
+        </h5>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="badge bg-warning-subtle text-dark border border-warning-subtle">
+                كلمة المرور الافتراضية عند الإعادة: <code class="fw-bold">{{ default_reset_password }}</code>
+            </span>
+            {% if pending_reset_count > 0 %}
+            <span class="badge bg-danger">{{ pending_reset_count }} طلب بانتظار الاعتماد</span>
+            {% else %}
+            <span class="badge bg-success-subtle text-success border border-success-subtle">لا توجد طلبات معلقة</span>
+            {% endif %}
+        </div>
+    </div>
+    <div class="p-3">
+        {% if pending_reset_requests %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>الرقم المرجعي للطلب</th>
+                        <th>الطالب / صاحب الحساب</th>
+                        <th>الرقم الجامعي / اسم الدخول</th>
+                        <th>هاتف التواصل المسجل بالطلب</th>
+                        <th>وقت الطلب</th>
+                        <th class="text-center">الإجراء الفوري</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for req in pending_reset_requests %}
+                    <tr class="table-warning bg-opacity-10">
+                        <td class="fw-bold text-dark">{{ req.title }}</td>
+                        <td>
+                            {% if req.student %}
+                                <div class="fw-bold">{{ req.student.full_name }}</div>
+                                <small class="text-muted">طالب مسجل في السكن الجامعي</small>
+                            {% elif req.target_user %}
+                                <div class="fw-bold">{{ req.target_user.get_full_name|default:req.target_user.username }}</div>
+                                <small class="text-muted">{{ req.target_user.get_role_display }}</small>
+                            {% else %}
+                                <span class="text-danger small fw-bold"><i class="bi bi-exclamation-circle"></i> معرف غير مطابق في السجلات</span>
+                            {% endif %}
+                        </td>
+                        <td><code class="fw-bold fs-6">{{ req.identifier|default:"-" }}</code></td>
+                        <td class="font-monospace">{{ req.phone }}</td>
+                        <td class="small text-muted text-nowrap">{{ req.created_at|date:"Y/m/d H:i" }}</td>
+                        <td class="text-center">
+                            <div class="d-flex justify-content-center gap-1 flex-wrap">
+                                {% if req.can_reset %}
+                                <form method="POST" class="d-inline" data-hci-confirm="سيتم اعتماد طلب الاستعادة وإعادة تعيين كلمة المرور للحساب ({{ req.identifier }}) إلى الكلمة الافتراضية ({{ default_reset_password }}) مع إشعار الطالب وإلزامه بتغييرها فور الدخول. متابعة؟">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="reset_student_password">
+                                    {% if req.student %}<input type="hidden" name="student_id" value="{{ req.student.id }}">{% endif %}
+                                    {% if req.target_user %}<input type="hidden" name="user_id" value="{{ req.target_user.id }}">{% endif %}
+                                    <input type="hidden" name="identifier" value="{{ req.identifier }}">
+                                    <input type="hidden" name="notification_title" value="{{ req.title }}">
+                                    <button type="submit" class="btn btn-sm btn-success">
+                                        <i class="bi bi-arrow-counterclockwise"></i> اعتماد وإعادة التعيين ({{ default_reset_password }})
+                                    </button>
+                                </form>
+                                {% endif %}
+                                <form method="POST" class="d-inline" data-hci-confirm="هل تود إغلاق وأرشفة هذا الطلب دون تعديل كلمة المرور؟">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="dismiss_reset_request">
+                                    <input type="hidden" name="notification_title" value="{{ req.title }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-secondary" title="إغلاق الطلب">
+                                        <i class="bi bi-x-lg"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="text-center py-3 text-muted small">
+            <i class="bi bi-shield-check text-success fs-4 d-block mb-1"></i>
+            لا توجد طلبات معلقة لاستعادة كلمة المرور حالياً. عند إرسال أي طالب لطلب «نسيت كلمة المرور؟» من شاشة الدخول أو تطبيق الجوال سيظهر هنا فوراً لاعتماده بضغطة زر.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+</div>
+
+<div class="tab-pane fade {% if student_query %}show active{% endif %}" id="paneStudentAccounts" role="tabpanel">
+<!-- قسم إدارة كلمات مرور حسابات الطلاب -->
+<div class="card-custom mb-4">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-mortarboard-fill me-2"></i> حسابات الطلاب وإعادة تعيين كلمة المرور للافتراضية ({{ default_reset_password }})</h5>
+        <form method="GET" class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="input-group input-group-sm" style="max-width: 100%;">
+                <span class="input-group-text bg-light"><i class="bi bi-search"></i></span>
+                <input type="text" name="student_q" class="form-control" value="{{ student_query }}" placeholder="ابحث بالرقم الجامعي أو اسم الطالب أو الهاتف...">
+                {% if student_query %}
+                <a href="{% url 'users_list' %}" class="btn btn-outline-secondary" title="مسح البحث"><i class="bi bi-x"></i></a>
+                {% endif %}
+                <button type="submit" class="btn btn-university">بحث</button>
+            </div>
+        </form>
+    </div>
+    <div class="p-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>الطالب</th>
+                        <th>الرقم الجامعي (اسم الدخول)</th>
+                        <th>رقم الهاتف</th>
+                        <th>حالة الحساب وكلمة المرور</th>
+                        <th class="text-center">إعادة ضبط كلمة المرور</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for st in students_list %}
+                    <tr>
+                        <td class="fw-bold">{{ st.full_name }}</td>
+                        <td><code class="fw-bold">{{ st.university_id }}</code></td>
+                        <td class="font-monospace">{{ st.phone|default:"-" }}</td>
+                        <td>
+                            {% if st.user %}
+                                {% if st.user.must_change_password %}
+                                    <span class="badge bg-warning text-dark">
+                                        <i class="bi bi-key-fill"></i> مضبوط على الافتراضية ({{ default_reset_password }}) — بانتظار تغيير الطالب
+                                    </span>
+                                {% elif st.user.is_active %}
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                                        <i class="bi bi-check-circle"></i> حساب نشط بكلمة مرور شخصية
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-danger">معطل</span>
+                                {% endif %}
+                            {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary border">لم يُفعّل حساب دخول بعد</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <form method="POST" class="d-inline" data-hci-confirm="سيتم إعادة ضبط كلمة مرور الطالب ({{ st.full_name }} — {{ st.university_id }}) إلى الكلمة الافتراضية ({{ default_reset_password }}) مع إلزامه بتغييرها عند الدخول. هل تود المتابعة؟">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="reset_student_password">
+                                <input type="hidden" name="student_id" value="{{ st.id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-warning text-dark">
+                                    <i class="bi bi-key-fill"></i> إعادة التعيين إلى {{ default_reset_password }}
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center py-4 text-muted small">لا توجد سجلات طلاب مطابقة للبحث الحالي.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+</div>
+
+<div class="tab-pane fade {% if not student_query and pending_reset_count == 0 %}show active{% endif %}" id="paneStaffAccounts" role="tabpanel">
+<!-- جدول المستخدمين -->
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-person-lines-fill me-2"></i> سجل حسابات الموظفين ونطاقاتهم المكانية</h5>
+        
+    </div>
+    <div class="p-3">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>المستخدم</th>
+                        <th>اسم الدخول</th>
+                        <th>الأدوار الوظيفية المعتمدة</th>
+                        <th>النطاق المكاني المعتمد</th>
+                        <th>الهاتف</th>
+                        <th>الحالة</th>
+                        <th>تاريخ الانضمام</th>
+                        <th>الإجراءات</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in users_list %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <div class="bg-success text-white rounded-circle d-flex align-items-center justify-content-center fw-bold" style="width: 38px; height: 38px; font-size: 14px;">
+                                    {{ u.first_name|default:u.username|slice:":1" }}
+                                </div>
+                                <div>
+                                    <div class="fw-bold">{{ u.get_full_name|default:u.username }}</div>
+                                    <small class="text-muted">{{ u.email|default:"لا يوجد بريد" }}</small>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="font-monospace text-muted">{{ u.username }}</td>
+                        <td>
+                            <div>
+                                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+                                    <i class="bi bi-shield-check me-1"></i> {{ u.get_role_display }}
+                                </span>
+                            </div>
+                            {% if u.get_additional_roles_display %}
+                                <div class="mt-1 d-flex flex-wrap gap-1">
+                                    {% for extra in u.get_additional_roles_display %}
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1" style="font-size: 11px;">
+                                        + {{ extra }}
+                                    </span>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if u.building_scope_display %}
+                                <span class="badge bg-info-subtle text-info border me-1">{{ u.branch_scope_display }}</span>
+                                <span class="badge bg-secondary-subtle text-secondary border">{{ u.building_scope_display }}</span>
+                            {% elif u.branch_scope_display %}
+                                <span class="badge bg-info-subtle text-info border">{{ u.branch_scope_display }}</span>
+                            {% else %}
+                                <span class="badge bg-dark-subtle text-dark border" style="font-size: 11.5px;">نطاق مركزي شامل</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ u.phone_number|default:"-" }}</td>
+                        <td>
+                            {% if u.is_active %}
+                                <span class="badge bg-success"><i class="bi bi-check-circle"></i> نشط</span>
+                            {% else %}
+                                <span class="badge bg-danger"><i class="bi bi-x-circle"></i> معطل</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ u.date_joined|date:"Y-m-d" }}</td>
+                        <td>
+                            <div class="d-flex gap-1">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#editUserModal{{ u.id }}" title="تعديل الحساب والصلاحيات">
+                                    <i class="bi bi-pencil-square"></i>
+                                </button>
+                                {% if u.id != request.user.id %}
+                                <form method="POST" class="d-inline" data-hci-confirm="هل أنت متأكد من تغيير حالة تفعيل هذا الحساب؟">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="toggle_active">
+                                    <input type="hidden" name="user_id" value="{{ u.id }}">
+                                    <button type="submit" class="btn btn-sm {% if u.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}" title="{% if u.is_active %}تعطيل الحساب{% else %}تفعيل الحساب{% endif %}">
+                                        <i class="bi {% if u.is_active %}bi-person-x{% else %}bi-person-check{% endif %}"></i>
+                                    </button>
+                                </form>
+                                {% endif %}
+                                <form method="POST" class="d-inline" data-hci-confirm="سيتم إعادة تعيين كلمة المرور لهذا الحساب إلى الكلمة الافتراضية ({{ default_reset_password }}) مع إلزامه بتغييرها عند الدخول. متابعة؟">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="reset_password">
+                                    <input type="hidden" name="user_id" value="{{ u.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-warning text-dark" title="إعادة تعيين كلمة المرور للافتراضية ({{ default_reset_password }})">
+                                        <i class="bi bi-key"></i>
+                                    </button>
+                                </form>
+                            </div>
+
+                            <!-- Modal تعديل المستخدم -->
+                            <div class="modal fade" id="editUserModal{{ u.id }}" tabindex="-1" aria-hidden="true">
+                                <div class="modal-dialog modal-lg text-start">
+                                    <div class="modal-content">
+                                        <form method="POST">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="edit_user">
+                                            <input type="hidden" name="user_id" value="{{ u.id }}">
+                                            <div class="modal-header bg-dark text-white">
+                                                <h5 class="modal-title fw-bold">
+                                                    <i class="bi bi-pencil-square me-2"></i> تعديل بيانات وصلاحيات: {{ u.get_full_name|default:u.username }}
+                                                </h5>
+                                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                                            </div>
+                                            <div class="modal-body p-4">
+                                                <div class="row g-3">
+                                                    <div class="col-md-6">
+                                                        <label class="form-label fw-bold">الاسم الأول</label>
+                                                        <input type="text" name="first_name" class="form-control" value="{{ u.first_name }}">
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label class="form-label fw-bold">اللقب / العائلة</label>
+                                                        <input type="text" name="last_name" class="form-control" value="{{ u.last_name }}">
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label class="form-label fw-bold">الدور الوظيفي الرئيسي <span class="text-danger">*</span></label>
+                                                        <select name="role" class="form-select" required>
+                                                            {% for role_code, role_label in role_choices %}
+                                                            <option value="{{ role_code }}" {% if u.role == role_code %}selected{% endif %}>{{ role_label }}</option>
+                                                            {% endfor %}
+                                                        </select>
+                                                    </div>
+                                                    <div class="col-md-6">
+                                                        <label class="form-label fw-bold">رقم الهاتف</label>
+                                                        <input type="text" name="phone_number" class="form-control" value="{{ u.phone_number }}">
+                                                    </div>
+                                                    <div class="col-md-12">
+                                                        <label class="form-label fw-bold">أدوار وظيفية إضافية (متعدد الأدوار)</label>
+                                                        <div class="p-3 border rounded bg-light">
+                                                            <div class="row g-2">
+                                                                {% for role_code, role_label in role_choices %}
+                                                                <div class="col-md-6">
+                                                                    <div class="form-check">
+                                                                        <input class="form-check-input" type="checkbox" name="additional_roles" value="{{ role_code }}" id="edit_extra_{{ u.id }}_{{ role_code }}" {% if role_code in u.get_additional_roles_list %}checked{% endif %}>
+                                                                        <label class="form-check-label small" for="edit_extra_{{ u.id }}_{{ role_code }}">
+                                                                            {{ role_label }}
+                                                                        </label>
+                                                                    </div>
+                                                                </div>
+                                                                {% endfor %}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <label class="form-label fw-bold">نوع النطاق المكاني</label>
+                                                        <select name="scope_type" class="form-select">
+                                                            <option value="GLOBAL" {% if not u.primary_branch and not u.primary_building %}selected{% endif %}>نطاق مركزي شامل</option>
+                                                            <option value="BRANCH" {% if u.primary_branch and not u.primary_building %}selected{% endif %}>مقيد بفرع محدد</option>
+                                                            <option value="BUILDING" {% if u.primary_building %}selected{% endif %}>مقيد بمبنى محدد</option>
+                                                        </select>
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <label class="form-label fw-bold">الفرع المحدد</label>
+                                                        <select name="branch_id" class="form-select">
+                                                            <option value="">-- بدون تحديد / شامل --</option>
+                                                            {% for br in branches %}
+                                                            <option value="{{ br.id }}" {% if u.primary_branch and u.primary_branch.id == br.id %}selected{% endif %}>{{ br.name }}</option>
+                                                            {% endfor %}
+                                                        </select>
+                                                    </div>
+                                                    <div class="col-md-4">
+                                                        <label class="form-label fw-bold">المبنى المحدد (للمشرف)</label>
+                                                        <select name="building_id" class="form-select">
+                                                            <option value="">-- بدون تحديد --</option>
+                                                            {% for bld in buildings %}
+                                                            <option value="{{ bld.id }}" {% if u.primary_building and u.primary_building.id == bld.id %}selected{% endif %}>{{ bld.name }} ({{ bld.branch.name }})</option>
+                                                            {% endfor %}
+                                                        </select>
+                                                    </div>
+                                                    <div class="col-md-12">
+                                                        <label class="form-label fw-bold">تغيير كلمة المرور (6 خانات على الأقل - اتركه فارغاً للإبقاء على الحالية)</label>
+                                                        <input type="password" name="password" class="form-control" minlength="6" placeholder="أدخل كلمة مرور جديدة (أو {{ default_reset_password }}) أو اتركه فارغاً">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                                                <button type="submit" class="btn btn-university">
+                                                    <i class="bi bi-check-circle me-1"></i> حفظ التعديلات
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="8" class="text-center py-4 text-muted">لا يوجد مستخدمون مسجلون.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+</div>
+</div>
+
+<!-- Modal: إنشاء مستخدم جديد -->
+<div class="modal fade" id="createUserModal" tabindex="-1" aria-labelledby="createUserModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_user">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title fw-bold" id="createUserModalLabel">
+                        <i class="bi bi-person-plus-fill me-2"></i> إنشاء حساب موظف جديد بنطاق صلاحيات محدد
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">اسم المستخدم (Username) <span class="text-danger">*</span></label>
+                            <input type="text" name="username" class="form-control" placeholder="مثال: ahmed_ali" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">كلمة المرور الأولية (الافتراضية: {{ default_reset_password }}) <span class="text-danger">*</span></label>
+                            <input type="text" name="password" class="form-control font-monospace" minlength="6" value="{{ default_reset_password }}" placeholder="الافتراضية: {{ default_reset_password }}" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">الاسم الأول</label>
+                            <input type="text" name="first_name" class="form-control" placeholder="مثال: أحمد">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">اللقب / العائلة</label>
+                            <input type="text" name="last_name" class="form-control" placeholder="مثال: القدسي">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">الدور الوظيفي الرئيسي <span class="text-danger">*</span></label>
+                            <select name="role" class="form-select" required>
+                                <option value="" disabled selected>-- اختر الدور الوظيفي --</option>
+                                {% for role_code, role_label in role_choices %}
+                                <option value="{{ role_code }}">{{ role_label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">رقم الهاتف</label>
+                            <input type="text" name="phone_number" class="form-control" placeholder="777123456">
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label fw-bold">أدوار وظيفية إضافية (اختياري)</label>
+                            <div class="p-3 border rounded bg-light">
+                                <div class="row g-2">
+                                    {% for role_code, role_label in role_choices %}
+                                    <div class="col-md-6">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" name="additional_roles" value="{{ role_code }}" id="create_extra_{{ role_code }}">
+                                            <label class="form-check-label small" for="create_extra_{{ role_code }}">
+                                                {{ role_label }}
+                                            </label>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">نوع النطاق المكاني</label>
+                            <select name="scope_type" class="form-select">
+                                <option value="GLOBAL" selected>نطاق مركزي شامل</option>
+                                <option value="BRANCH">مقيد بفرع محدد</option>
+                                <option value="BUILDING">مقيد بمبنى محدد</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">الفرع المحدد</label>
+                            <select name="branch_id" class="form-select">
+                                <option value="">-- اختر الفرع عند التقييد --</option>
+                                {% for br in branches %}
+                                <option value="{{ br.id }}">{{ br.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label fw-bold">المبنى المحدد (للمشرف)</label>
+                            <select name="building_id" class="form-select">
+                                <option value="">-- اختر المبنى عند التقييد --</option>
+                                {% for bld in buildings %}
+                                <option value="{{ bld.id }}">{{ bld.name }} ({{ bld.branch.name }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university">
+                        <i class="bi bi-check-circle me-1"></i> حفظ وإنشاء الحساب
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

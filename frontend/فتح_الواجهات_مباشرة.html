@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بوابة استعراض واجهات المشروع المستقلة (Frontend) - سكن جامعة صنعاء</title>
+    <link rel="stylesheet" href="web_portal/static/vendor/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="web_portal/static/vendor/icons/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="web_portal/static/vendor/css/cairo.css">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #F1F5F9;
+            color: #0F172A;
+        }
+        .hero-header {
+            background: linear-gradient(135deg, #063822 0%, #0D5C3A 60%, #041E12 100%);
+            color: #fff;
+            padding: 36px 20px;
+            border-bottom: 4px solid #E5A910;
+        }
+        .hero-header img {
+            width: 78px;
+            height: 78px;
+            background: #fff;
+            border-radius: 50%;
+            padding: 6px;
+            border: 3px solid #E5A910;
+            object-fit: contain;
+        }
+        .screen-card {
+            background: #fff;
+            border: 1px solid #E2E8F0;
+            border-radius: 14px;
+            padding: 16px;
+            height: 100%;
+            transition: all 0.2s ease;
+            text-decoration: none;
+            color: inherit;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        .screen-card:hover {
+            transform: translateY(-3px);
+            border-color: #0D5C3A;
+            box-shadow: 0 10px 24px rgba(13, 92, 58, 0.12);
+            color: inherit;
+        }
+        .cat-badge {
+            background: #0D5C3A;
+            color: #fff;
+            font-weight: 800;
+            padding: 6px 14px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <header class="hero-header">
+        <div class="container">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <img src="web_portal/static/images/sanaa_university_logo.png" alt="شعار جامعة صنعاء">
+                    <div>
+                        <h3 class="fw-bold mb-1">منظومة إدارة السكن الجامعي — جامعة صنعاء</h3>
+                        <div class="text-warning fw-bold small">
+                            فهرس الواجهات المستقل 100% (Frontend Standalone — يعمل مباشرة بدون Backend وبدون إنترنت)
+                        </div>
+                    </div>
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <a href="web_portal/html_pages/login.html" class="btn btn-warning fw-bold text-dark">
+                        <i class="bi bi-box-arrow-in-left"></i> فتح شاشة الدخول
+                    </a>
+                    <a href="web_portal/html_pages/student_password_requests.html" class="btn btn-light fw-bold text-success">
+                        <i class="bi bi-key-fill"></i> واجهة طلبات كلمات مرور الطلاب (123456)
+                    </a>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container py-4">
+        <div class="alert alert-success border-success shadow-sm d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+            <div>
+                <i class="bi bi-check-circle-fill me-1"></i>
+                <strong>جاهز للعمل المستقل 100%:</strong> جميع الواجهات أدناه تفتح بتصميمها الكامل وتنقلاتها حتى عند حذف مجلد <code>backend/</code> نهائياً، ومربوطة بملف <code>api_bridge.js</code> للاتصال بـ API صديقك فور تجهيزه.
+            </div>
+            <input type="search" id="screenFilter" class="form-control form-control-sm" style="max-width: 280px;" placeholder="ابحث عن اسم أي واجهة...">
+        </div>
+
+        <!-- 1. الدخول والأمان وطلبات كلمات المرور -->
+        <section class="mb-4 screen-section">
+            <div class="mb-3"><span class="cat-badge"><i class="bi bi-shield-lock-fill text-warning"></i> الدخول والأمان وطلبات تغيير كلمة المرور (123456)</span></div>
+            <div class="row g-3">
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/login.html"><div><h6 class="fw-bold text-success"><i class="bi bi-door-open me-1"></i> شاشة الدخول وطلب تغيير الكلمة</h6><p class="text-muted small mb-2">تشمل نافذة توجيه طلب النسيان لشؤون الطلاب / مدير الإسكان / مدير الفرع ومتابعة الإشعار.</p></div><span class="badge bg-success-subtle text-success align-self-start">login.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card border-warning" href="web_portal/html_pages/student_password_requests.html"><div><h6 class="fw-bold text-dark"><i class="bi bi-key-fill text-warning me-1"></i> طلبات كلمات مرور الطلاب (123456)</h6><p class="text-muted small mb-2">صندوق رسائل الطلاب + البحث الفوري عن الطالب وتغيير الكلمة لـ 123456 وإرسال إشعار للطالب.</p></div><span class="badge bg-warning text-dark align-self-start">student_password_requests.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/users_list.html"><div><h6 class="fw-bold text-success"><i class="bi bi-people-fill me-1"></i> إدارة المستخدمين والصلاحيات</h6><p class="text-muted small mb-2">إدارة حسابات الموظفين والأدوار والنطاقات المكانية وحسابات الطلاب.</p></div><span class="badge bg-success-subtle text-success align-self-start">users_list.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/profile.html"><div><h6 class="fw-bold text-success"><i class="bi bi-person-badge me-1"></i> الملف الشخصي وتغيير كلمة المرور</h6><p class="text-muted small mb-2">تغيير كلمة المرور الذاتي للطالب والموظف بعد الدخول بـ 123456.</p></div><span class="badge bg-success-subtle text-success align-self-start">profile.html</span></a></div>
+            </div>
+        </section>
+
+        <!-- 2. بوابة الطالب الذاتية -->
+        <section class="mb-4 screen-section">
+            <div class="mb-3"><span class="cat-badge"><i class="bi bi-mortarboard-fill text-warning"></i> بوابة الخدمات الذاتية للطالب (4 واجهات ويب + 25 شاشة Flutter)</span></div>
+            <div class="row g-3">
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/student_dashboard.html"><div><h6 class="fw-bold text-success"><i class="bi bi-speedometer2 me-1"></i> رئيسية بوابة الطالب</h6><p class="text-muted small mb-2">مسار الطلب ذو الـ 8 مراحل والتنبيهات وزر تغيير كلمة المرور.</p></div><span class="badge bg-primary-subtle text-primary align-self-start">student_dashboard.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/student_apply.html"><div><h6 class="fw-bold text-success"><i class="bi bi-person-plus me-1"></i> تقديم طلب مستجد / تجديد</h6><p class="text-muted small mb-2">نموذج التقديم السكني ومطابقة بيانات نظام سار ورفع الوثائق.</p></div><span class="badge bg-primary-subtle text-primary align-self-start">student_apply.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/student_clearance.html"><div><h6 class="fw-bold text-success"><i class="bi bi-folder-check me-1"></i> الوثائق والفحوصات وحافظة سار</h6><p class="text-muted small mb-2">متابعة الفحص الطبي والموافقة الأمنية وحافظة رسوم السكن والتظلمات.</p></div><span class="badge bg-primary-subtle text-primary align-self-start">student_clearance.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/student_operations.html"><div><h6 class="fw-bold text-success"><i class="bi bi-house-heart me-1"></i> الإقامة والبطاقة والخدمات اليومية</h6><p class="text-muted small mb-2">الإجازات والتصاريح والمناقلة والاستضافة وسحب الطلبات المعلقة.</p></div><span class="badge bg-primary-subtle text-primary align-self-start">student_operations.html</span></a></div>
+            </div>
+        </section>
+
+        <!-- 3. القيادة والرقابة والحوكمة والتسعير -->
+        <section class="mb-4 screen-section">
+            <div class="mb-3"><span class="cat-badge"><i class="bi bi-sliders text-warning"></i> القيادة والرقابة والحوكمة وتسعيرة الرسوم</span></div>
+            <div class="row g-3">
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/dashboard.html"><div><h6 class="fw-bold text-success">لوحة التحكم العامة</h6><p class="text-muted small mb-2">مؤشرات الإشغال والقبول والحوافظ وسجل التدقيق الحي.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">dashboard.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/notifications.html"><div><h6 class="fw-bold text-success">مركز الإشعارات والمُهل</h6><p class="text-muted small mb-2">التنبيهات الزمنية الحاكمة واعتماد طلبات تغيير كلمات المرور.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">notifications.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/academic_years.html"><div><h6 class="fw-bold text-success">الأعوام السكنية وتسعيرة الرسوم</h6><p class="text-muted small mb-2">التحكم السنوي بمبالغ رسوم التسكين للمستجدين والتجديد للقدامى.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">academic_years.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/branches_eligibility.html"><div><h6 class="fw-bold text-success">الفروع وشروط الأهلية</h6><p class="text-muted small mb-2">إدارة فروع الطلاب والطالبات ومعايير الاستحقاق الجغرافي والأكاديمي.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">branches_eligibility.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/application_periods.html"><div><h6 class="fw-bold text-success">فترات ونوافذ التقديم</h6><p class="text-muted small mb-2">جدولة مواعيد فتح وإغلاق بوابات التقديم والتجديد.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">application_periods.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/admission_policies.html"><div><h6 class="fw-bold text-success">سياسات القبول والأوزان</h6><p class="text-muted small mb-2">ضبط أوزان معادلة المفاضلة الآلية وعتبات القبول.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">admission_policies.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/facilities.html"><div><h6 class="fw-bold text-success">المباني والغرف والأسرة</h6><p class="text-muted small mb-2">الهيكل المكاني التفصيلي وحالات الأسرة والسعات.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">facilities.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/announcements.html"><div><h6 class="fw-bold text-success">الإعلانات والتعميمات</h6><p class="text-muted small mb-2">نشر التعميمات الرسمية الموجهة للطلاب والفروع.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">announcements.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/appeals_portal.html"><div><h6 class="fw-bold text-success">تظلمات شؤون الطلاب</h6><p class="text-muted small mb-2">البت الرسمي في تظلمات القبول والمخالفات.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">appeals_portal.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/audit_log.html"><div><h6 class="fw-bold text-success">سجل التدقيق الرقابي</h6><p class="text-muted small mb-2">تتبع كافة العمليات والتغييرات بصلاحية القراءة فقط.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">audit_log.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/reports.html"><div><h6 class="fw-bold text-success">التقارير الإحصائية الرسمية</h6><p class="text-muted small mb-2">تقارير الإشغال والقبول والمالية وتصدير Excel.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">reports.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/data_import.html"><div><h6 class="fw-bold text-success">استيراد البيانات والتهيئة</h6><p class="text-muted small mb-2">استيراد السجلات الجماعية وتهيئة البيانات التشغيلية.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">data_import.html</span></a></div>
+            </div>
+        </section>
+
+        <!-- 4. القبول والتسكين والتكاملات والتشغيل -->
+        <section class="mb-4 screen-section">
+            <div class="mb-3"><span class="cat-badge"><i class="bi bi-buildings text-warning"></i> القبول والمفاضلة والتسكين والتكاملات والتشغيل اليومي</span></div>
+            <div class="row g-3">
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/create_application.html"><div><h6 class="fw-bold text-success">تقديم حضوري جديد</h6><p class="text-muted small mb-2">تسجيل طلب تسكين عبر موظف الاستقبال مع جلب سار.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">create_application.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/applications_list.html"><div><h6 class="fw-bold text-success">طلبات التسكين والتدقيق</h6><p class="text-muted small mb-2">فرز ومراجعة كافة طلبات التسكين وحالاتها.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">applications_list.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/application_detail.html"><div><h6 class="fw-bold text-success">تفاصيل الطلب ومعاينة الوثائق</h6><p class="text-muted small mb-2">اعتماد الوثائق ومراجعة البوابات الأربع والقبول النهائي.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">application_detail.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/renewals.html"><div><h6 class="fw-bold text-success">تجديد التسكين السنوي</h6><p class="text-muted small mb-2">فحص أهلية التجديد وخلو السجل من الموانع والغرامات.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">renewals.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/merit_ranking.html"><div><h6 class="fw-bold text-success">محرك المفاضلة الآلية</h6><p class="text-muted small mb-2">احتساب نقاط الاستحقاق وترتيب المتقدمين آلياً.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">merit_ranking.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/waitlist.html"><div><h6 class="fw-bold text-success">قوائم الانتظار والإزاحة</h6><p class="text-muted small mb-2">إدارة المرشحين ومُهل الاستجابة والإزاحة التلقائية.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">waitlist.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/hospital_portal.html"><div><h6 class="fw-bold text-success">بوابة مستشفى الكويت الجامعي</h6><p class="text-muted small mb-2">واجهة معزولة لاعتماد اللياقة الطبية للسكن الجماعي.</p></div><span class="badge bg-info-subtle text-dark align-self-start">hospital_portal.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/security_portal.html"><div><h6 class="fw-bold text-success">بوابة الحرس الجامعي</h6><p class="text-muted small mb-2">واجهة معزولة لاعتماد الموافقة الأمنية وتصاريح الدخول.</p></div><span class="badge bg-info-subtle text-dark align-self-start">security_portal.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/saar_monitor.html"><div><h6 class="fw-bold text-success">مراقبة حوافظ نظام سار</h6><p class="text-muted small mb-2">متابعة الحوافظ المالية وحالات السداد والإيصالات الاستثنائية.</p></div><span class="badge bg-info-subtle text-dark align-self-start">saar_monitor.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/bed_allocation.html"><div><h6 class="fw-bold text-success">تخصيص الأسرة والاستلام</h6><p class="text-muted small mb-2">توزيع الغرف والأسرة ومحاضر تسليم المفاتيح.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">bed_allocation.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/housing_cards.html"><div><h6 class="fw-bold text-success">بطاقات السكن الجامعي</h6><p class="text-muted small mb-2">إصدار وتخصيص قوالب البطاقات السكنية وباركود التحقق.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">housing_cards.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/print_card.html"><div><h6 class="fw-bold text-success">طباعة بطاقة السكن</h6><p class="text-muted small mb-2">معاينة وتصدير PDF لبطاقة السكن الرسمية ذات الوجهين.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">print_card.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/violations_fines.html"><div><h6 class="fw-bold text-success">العهد والمخالفات وتسعيرة الغرامات</h6><p class="text-muted small mb-2">إدارة العهد والمخالفات وتحديد مبالغ الغرامات لكل عام سكني.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">violations_fines.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/attendance.html"><div><h6 class="fw-bold text-success">الحضور والغياب اليومي</h6><p class="text-muted small mb-2">التفقد المسائي اليومي للمباني السكنية.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">attendance.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/leaves_management.html"><div><h6 class="fw-bold text-success">إدارة الإجازات السكنية</h6><p class="text-muted small mb-2">مراجعة واعتماد طلبات إجازات الطلاب.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">leaves_management.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/late_permits.html"><div><h6 class="fw-bold text-success">تصاريح العودة المتأخرة</h6><p class="text-muted small mb-2">اعتماد تصاريح التأخر المسائي برمز QR للبوابة.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">late_permits.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/room_transfers.html"><div><h6 class="fw-bold text-success">المناقلة وتغيير الغرف</h6><p class="text-muted small mb-2">تنفيذ النقل الذري بين الغرف والأسرة الشاغرة.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">room_transfers.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/guest_hosting.html"><div><h6 class="fw-bold text-success">استضافة طرف ثالث بالغرف</h6><p class="text-muted small mb-2">إدارة طلبات الاستضافة المؤقتة وموافقات الزملاء.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">guest_hosting.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/eviction_clearances.html"><div><h6 class="fw-bold text-success">إخلاء الطرف واستلام العهد</h6><p class="text-muted small mb-2">فحص براءة الذمة وإصدار شهادة إخلاء الطرف.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">eviction_clearances.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/guardian_contacts.html"><div><h6 class="fw-bold text-success">تواصل أولياء الأمور</h6><p class="text-muted small mb-2">سجل التواصل والاستدعاءات الرسمية لأولياء الأمور.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">guardian_contacts.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/document_generator.html"><div><h6 class="fw-bold text-success">الوثائق والإفادات الرسمية</h6><p class="text-muted small mb-2">إصدار إفادات السكن وعقود التعهد الرسمية.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">document_generator.html</span></a></div>
+                <div class="col-md-6 col-lg-3 screen-item"><a class="screen-card" href="web_portal/html_pages/search_results.html"><div><h6 class="fw-bold text-success">البحث الشامل الموحد</h6><p class="text-muted small mb-2">نتائج البحث الموحد عبر الطلاب والطلبات والإقامات.</p></div><span class="badge bg-secondary-subtle text-dark align-self-start">search_results.html</span></a></div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        document.getElementById('screenFilter').addEventListener('input', function () {
+            var q = this.value.trim().toLowerCase();
+            document.querySelectorAll('.screen-item').forEach(function (el) {
+                el.style.display = (!q || el.textContent.toLowerCase().indexOf(q) !== -1) ? '' : 'none';
+            });
+        });
+    </script>
+</body>
+</html>

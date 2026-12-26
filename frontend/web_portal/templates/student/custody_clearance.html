@@ -1,0 +1,53 @@
+{% extends 'base/base.html' %}
+
+{% block title %}عهد الغرفة والمخالفات - بوابة الطالب{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <h4 class="page-title"><i class="bi bi-box-seam-fill text-success"></i> عهد الغرفة والمخالفات</h4>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'student_eviction' %}" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-box-arrow-left"></i> طلب إخلاء طرف
+        </a>
+        <a href="{% url 'student_portal_operations' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-grid"></i> الخدمات
+        </a>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-6">
+        <div class="card-custom p-3 p-sm-4 mb-0 h-100">
+            <h6 class="fw-bold text-success mb-3"><i class="bi bi-box-seam me-1"></i> العهد المسلمة لك</h6>
+            {% for c in p.custody_items %}
+            <div class="p-3 border rounded-3 mb-2 bg-light d-flex justify-content-between align-items-center gap-2">
+                <div>
+                    <div class="fw-bold">{{ c.item_name }}</div>
+                    <code class="small text-muted">{{ c.item_code }}</code>
+                </div>
+                <span class="badge bg-white text-dark border">{{ c.status_display }}</span>
+            </div>
+            {% empty %}
+            <div class="text-center text-muted py-4 small">لا توجد عهد مسجلة عليك حالياً.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        <div class="card-custom p-3 p-sm-4 mb-0 h-100">
+            <h6 class="fw-bold text-danger mb-3"><i class="bi bi-exclamation-octagon me-1"></i> المخالفات والغرامات</h6>
+            {% for v in p.violations %}
+            <div class="p-3 border rounded-3 mb-2 bg-light d-flex justify-content-between align-items-center gap-2">
+                <div>
+                    <div class="fw-bold text-dark">{{ v.violation_type }}</div>
+                    <div class="small text-danger fw-bold">{{ v.fine_amount }} ر.ي</div>
+                </div>
+                <span class="badge bg-warning text-dark">{{ v.settlement_status_display }}</span>
+            </div>
+            {% empty %}
+            <div class="text-center text-muted py-4 small">سجلك نظيف وخالٍ من المخالفات.</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

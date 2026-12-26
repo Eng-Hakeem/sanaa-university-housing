@@ -1,0 +1,539 @@
+{% extends 'base/base.html' %}
+{% load static %}
+
+{% block title %}طباعة بطاقة السكن الرسمية والباركود - {{ card.residency.student_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* تنسيقات الطباعة الدقيقة لبطاقات PVC / CR80 مقاس (85.6mm x 54mm) أو ورق A4 */
+    @media print {
+        body {
+            background: #fff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        .sidebar, .top-navbar, .defense-bar, .no-print {
+            display: none !important;
+        }
+        .main-wrapper {
+            margin-right: 0 !important;
+            padding: 0 !important;
+        }
+        .content-body {
+            padding: 0 !important;
+        }
+        .card-print-container {
+            box-shadow: none !important;
+            border: none !important;
+            padding: 0 !important;
+            margin: 0 auto !important;
+        }
+        .pvc-card {
+            box-shadow: none !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+        }
+    }
+
+    .card-print-container {
+        max-width: 1000px;
+        margin: 0 auto 40px;
+        background: #fff;
+        border-radius: 16px;
+        padding: 30px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+        border: 1px solid #E2E8F0;
+    }
+
+    /* أبعاد وتصميم البطاقة القياسية CR80 */
+    .pvc-card {
+        width: 450px;
+        height: 285px;
+        border-radius: 18px;
+        padding: 16px 18px;
+        color: #fff;
+        position: relative;
+        overflow: hidden;
+        border: 2px solid {{ theme.accent }};
+        box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background: {{ theme.gradient }};
+        direction: rtl;
+        text-align: right;
+        box-sizing: border-box;
+    }
+
+    /* شعار الجامعة الخافت في خلفية البطاقة (Watermark) */
+    .university-watermark {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        width: 180px;
+        height: 180px;
+        opacity: 0.12;
+        pointer-events: none;
+        object-fit: contain;
+        z-index: 1;
+    }
+
+    /* شريط الهولوجرام الأمني (موضوع في اليسار بعيداً عن صورة الطالب) */
+    .hologram-strip {
+        position: absolute;
+        top: 0;
+        left: 32px;
+        width: 12px;
+        height: 100%;
+        background: linear-gradient(180deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.45) 100%);
+        opacity: 0.7;
+        z-index: 2;
+        pointer-events: none;
+    }
+
+    .smart-chip {
+        width: 38px;
+        height: 28px;
+        border-radius: 5px;
+        background: linear-gradient(135deg, {{ theme.chip }} 0%, #D4AF37 50%, #FFF8DC 100%);
+        border: 1px solid rgba(0,0,0,0.3);
+        display: inline-block;
+        box-shadow: inset 0 0 3px rgba(0,0,0,0.4);
+        flex-shrink: 0;
+    }
+
+    /* صندوق صورة الطالب الثابت بدون أي تشوه */
+    .student-photo-box {
+        width: 82px;
+        height: 98px;
+        background-color: #ffffff;
+        border-radius: 10px;
+        border: 2px solid {{ theme.accent }};
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+        overflow: hidden;
+        flex-shrink: 0;
+    }
+
+    .student-photo-box svg, .student-photo-box img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    /* صندوق الباركود المدمج داخل ظهر البطاقة */
+    .card-barcode-box {
+        background: #ffffff;
+        border-radius: 6px;
+        padding: 3px 8px;
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    }
+
+    /* منطقة توقيع مدير عام الإسكان */
+    .director-signature-area {
+        border-top: 1px dashed rgba(255,255,255,0.4);
+        padding-top: 2px;
+        text-align: center;
+        min-width: 135px;
+    }
+
+    .sig-handwritten {
+        font-family: 'Brush Script MT', 'Segoe Script', cursive, sans-serif;
+        font-size: 13px;
+        color: {{ theme.accent }};
+        letter-spacing: 1px;
+        line-height: 1.1;
+    }
+
+    .info-label {
+        color: {{ theme.accent }};
+        font-weight: bold;
+        font-size: 11px;
+    }
+
+    .info-value {
+        color: #ffffff;
+        font-size: 11px;
+    }
+
+    @media screen and (max-width: 575.98px) {
+        .card-print-container {
+            padding: 14px;
+            margin-bottom: 20px;
+        }
+        .pvc-card {
+            zoom: 0.72;
+        }
+    }
+
+    @media screen and (max-width: 380px) {
+        .pvc-card {
+            zoom: 0.64;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- أزرار التحكم والطباعة والتصدير كـ PDF -->
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2 no-print">
+    <div>
+        <h4 class="fw-bold mb-1" style="color: var(--primary-green);">
+            <i class="bi bi-person-badge-fill me-2"></i> طباعة ومعاينة بطاقة السكن الرسمية والباركود
+        </h4>
+        <small class="text-muted">البطاقة الرسمية بالوجهين بجودة متطابقة لكروت PVC القياسية CR80</small>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'housing_cards' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-right me-1"></i> العودة لقائمة البطاقات
+        </a>
+        <button onclick="printCardWithCount()" class="btn btn-university btn-sm">
+            <i class="bi bi-printer-fill me-1"></i> طباعة البطاقة (CR80/A4)
+        </button>
+        <button onclick="downloadCardPDF()" class="btn btn-danger btn-sm" id="btnDownloadCardPDF">
+            <i class="bi bi-file-earmark-pdf-fill me-1"></i> تحميل كـ PDF
+        </button>
+    </div>
+</div>
+
+<!-- بطاقة الطالب المحددة (جاهزة للطباعة والمعاينة) -->
+<div class="card-print-container" id="printableCardSheet">
+
+    <!-- شريط معلومات التوثيق والطباعة -->
+    <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom no-print flex-wrap gap-2">
+        <div>
+            <strong class="text-success fs-5">{{ card.residency.student_name }}</strong>
+            <span class="badge bg-light text-dark border ms-2 font-monospace">{{ card.residency.student_university_id }}</span>
+            <span class="badge bg-success-subtle text-success border ms-2 font-monospace">
+                <i class="bi bi-upc me-1"></i> الباركود: {{ card.student_barcode|default:card.residency.student_university_id }}
+            </span>
+        </div>
+        <div class="text-muted small">
+            <span>مرات الطباعة: <strong class="text-dark" id="printCountBadge">{{ card.print_count }}</strong></span> | 
+            <span>الثيم المفعل: <strong class="text-success">{{ theme.name|default:card.card_theme }}</strong></span>
+        </div>
+    </div>
+
+    <!-- عرض الوجهين (الأمامي والخلفي) بجانب بعضهما للطباعة الفورية -->
+    <div class="row g-4 justify-content-center align-items-center">
+        
+        <!-- ================= الوجه الأمامي (Front Face) ================= -->
+        <div class="col-lg-6 d-flex flex-column align-items-center">
+            <span class="badge bg-dark mb-2 no-print">الوجه الأمامي (Front Face)</span>
+            <div class="pvc-card">
+                <!-- شعار جامعة صنعاء الخافت في الخلفية -->
+                <img src="/static/images/sanaa_university_logo.png" alt="شعار خافت" class="university-watermark">
+
+                {% if theme_config.enable_hologram %}
+                <div class="hologram-strip"></div>
+                {% endif %}
+
+                <!-- ترويسة البطاقة والشعار الرسمي -->
+                <div class="d-flex justify-content-between align-items-start position-relative" style="z-index: 3;">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="bg-white rounded-circle p-1 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; box-shadow: 0 2px 6px rgba(0,0,0,0.25);">
+                            <img src="/static/images/sanaa_university_logo.png" alt="شعار جامعة صنعاء" style="width: 32px; height: 32px; object-fit: contain;">
+                        </div>
+                        <div>
+                            <div class="fw-bold" style="font-size: 13.5px; line-height: 1.15;">جامعة صنعاء</div>
+                            <div style="font-size: 9.5px; color: {{ theme.accent }}; font-weight: bold;">نيابة شؤون الطلاب - الإدارة العامة للإسكان</div>
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        {% if theme_config.enable_smart_chip %}
+                        <div class="smart-chip"></div>
+                        {% endif %}
+                        <span class="badge" style="background-color: {{ theme.badge_bg }}; color: {{ theme.badge_text }}; font-size: 10px; font-weight: bold;">
+                            {{ card.residency.academic_year.name|default:"2026/2027م" }}
+                        </span>
+                    </div>
+                </div>
+
+                <!-- بيانات الطالب وصورته المكبرة والبيانات الأكاديمية -->
+                <div class="d-flex align-items-center gap-3 my-auto position-relative" style="z-index: 3;">
+                    <!-- صورة الطالب المكبرة الأنيقة ذات الأبعاد الثابتة -->
+                    <div class="student-photo-box">
+                        <svg viewBox="0 0 100 120" style="width: 100%; height: 100%; display: block; background: #e2e8f0;">
+                            <circle cx="50" cy="42" r="24" fill="#047857" />
+                            <path d="M 12 110 C 12 78, 28 72, 50 72 C 72 72, 88 78, 88 110 Z" fill="#047857" />
+                        </svg>
+                    </div>
+                    
+                    <!-- البيانات الأكاديمية في سطور منظمة بدون تداخل -->
+                    <div class="flex-grow-1" style="line-height: 1.38; overflow: hidden;">
+                        <div class="fw-bold text-white mb-1" style="font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                            {{ card.residency.student_name }}
+                        </div>
+                        
+                        <div class="d-flex justify-content-between align-items-center mb-1" style="font-size: 10.5px;">
+                            <div>
+                                <span class="info-label">الرقم الجامعي:</span> 
+                                <span class="font-monospace fw-bold text-white">{{ card.residency.student_university_id }}</span>
+                            </div>
+                            <div>
+                                <span class="info-label">رقم التسكين:</span> 
+                                <span class="font-monospace fw-bold text-white">{{ card.card_number|default:"HOU-2026-0042" }}</span>
+                            </div>
+                        </div>
+
+                        <div class="mb-1 text-truncate" style="font-size: 10.5px;">
+                            <span class="info-label">الكلية:</span> 
+                            <span class="info-value">{{ card.residency.application.college|default:"كلية الحاسوب وتكنولوجيا المعلومات" }}</span>
+                        </div>
+
+                        <div class="mb-1 text-truncate" style="font-size: 10.5px;">
+                            <span class="info-label">التخصص:</span> 
+                            <span class="info-value">{{ card.residency.application.major|default:"هندسة البرمجيات" }}</span>
+                        </div>
+
+                        <div class="d-flex justify-content-between align-items-center" style="font-size: 10.5px;">
+                            <div>
+                                <span class="info-label">المستوى:</span> 
+                                <span class="info-value fw-bold">{{ card.residency.application.level|cut:"المستوى "|cut:"المستوى"|default:"الأول" }}</span>
+                            </div>
+                            <div>
+                                <span class="info-label">العام السكني:</span> 
+                                <span class="info-value">{{ card.residency.academic_year.name|default:"2026/2027م" }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- شريط الموقع السكني والتسكين في الأسفل -->
+                <div class="p-1 px-2 rounded-3 d-flex justify-content-between align-items-center position-relative" style="background: rgba(0,0,0,0.45); border: 1px solid {{ theme.accent }}55; font-size: 10.5px; z-index: 3;">
+                    <span>المبنى: <strong>{{ card.residency.building.name }}</strong></span>
+                    <span style="color: {{ theme.accent }};">الغرفة: <strong>{{ card.residency.room.room_number }}</strong></span>
+                    <span>السرير: <strong>({{ card.residency.bed.bed_number }})</strong></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= الوجه الخلفي (Back Face) ================= -->
+        <div class="col-lg-6 d-flex flex-column align-items-center">
+            <span class="badge bg-dark mb-2 no-print">الوجه الخلفي (Back Face - مع الباركود وتوقيع المدير)</span>
+            <div class="pvc-card">
+                <!-- شعار جامعة صنعاء الخافت في الخلفية -->
+                <img src="/static/images/sanaa_university_logo.png" alt="شعار خافت" class="university-watermark">
+
+                <!-- شريط معلومات التواريخ العلوية في سطر واحد -->
+                <div class="d-flex justify-content-between align-items-center border-bottom pb-1 position-relative" style="font-size: 10px; border-color: rgba(255,255,255,0.2) !important; z-index: 3;">
+                    <div>
+                        <span class="info-label">تاريخ الإصدار:</span> 
+                        <span class="text-white me-2 font-monospace">{{ card.issued_at|date:"Y/m/d" }}</span>
+                        <span class="info-label">صالحة حتى:</span> 
+                        <span class="text-white font-monospace">{{ card.residency.end_date|date:"Y/m/d" }}</span>
+                    </div>
+                    {% if card.status == 'ACTIVE' %}
+                    <span class="badge bg-success" style="font-size: 9px;">سارية المفعول</span>
+                    {% else %}
+                    <span class="badge bg-danger" style="font-size: 9px;">{{ card.get_status_display }}</span>
+                    {% endif %}
+                </div>
+
+                <!-- محتوى الـ QR Code والتعليمات -->
+                <div class="d-flex align-items-center gap-3 my-1 position-relative" style="z-index: 3;">
+                    <!-- حاوية الـ QR Code المباشرة والمضمونة -->
+                    <div class="bg-white p-2 rounded-3 border d-flex align-items-center justify-content-center shadow-sm" style="width: 85px; height: 85px; flex-shrink: 0;" id="qrcodeBox">
+                        <!-- يُولد الـ QR Code عبر Canvas/JS -->
+                    </div>
+                    <div style="font-size: 9.5px; line-height: 1.45; color: rgba(255,255,255,0.95);">
+                        <div class="fw-bold mb-1" style="color: {{ theme.accent }}; font-size: 10.5px;">تعليمات الاستخدام والانضباط:</div>
+                        <div>1. تُبرز البطاقة عند بوابات الدخول ومرافق السكن والمطعم الجامعي.</div>
+                        <div>2. البطاقة شخصية ولا يجوز إعارتها للغير مطلقاً تحت طائلة المساءلة.</div>
+                        <div>3. في حال فقدان البطاقة يُرجى الإبلاغ فوراً لإلغائها واستخراج بدل فاقد.</div>
+                    </div>
+                </div>
+
+                <!-- شريط الباركود الأمني الفريد الخاص بالطالب + منطقة توقيع المدير -->
+                <div class="d-flex justify-content-between align-items-end pt-1 border-top position-relative" style="border-color: rgba(255,255,255,0.2) !important; z-index: 3;">
+                    
+                    <!-- حاوية الباركود الخاص بالطالب داخل البطاقة نفسها -->
+                    <div class="card-barcode-box">
+                        <svg id="barcodeCanvas" style="height: 26px; width: 160px;"></svg>
+                    </div>
+
+                    <!-- منطقة توقيع مدير عام الإسكان الجامعي المعتمد -->
+                    <div class="director-signature-area">
+                        <div style="font-size: 9px; color: rgba(255,255,255,0.85);">توقيع مدير عام الإسكان الجامعي</div>
+                        <div class="sig-handwritten">Dr. M. Al-Shameeri</div>
+                        <div class="fw-bold" style="color: {{ theme.accent }}; font-size: 9.5px;">أ.د. محمد الشميري</div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- مكتبات توليد QR Code و Barcode وتصدير PDF المحلية للعمل 100% بدون إنترنت -->
+<script src="/static/vendor/js/qrcode.min.js"></script>
+<script src="/static/vendor/js/JsBarcode.all.min.js"></script>
+<script src="/static/vendor/js/html2pdf.bundle.min.js"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const studentBarcodeVal = "{{ card.student_barcode|default:card.residency.student_university_id }}";
+    const qrPayload = "SU-HOU|" + studentBarcodeVal + "|{{ card.residency.student_name }}|{{ card.residency.building.name }}-{{ card.residency.room.room_number }}|ACTIVE";
+
+    // 1. توليد QR Code بدقة عالية مع معالجة الأخطاء والـ Fallback
+    const qrContainer = document.getElementById('qrcodeBox');
+    if (qrContainer) {
+        qrContainer.innerHTML = '';
+        try {
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(qrContainer, {
+                    text: qrPayload,
+                    width: 76,
+                    height: 76,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            } else {
+                // Fallback QR Image عبر API الموثوق
+                qrContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=76x76&data=${encodeURIComponent(qrPayload)}" width="76" height="76" alt="QR" />`;
+            }
+        } catch(e) {
+            console.error('QR code generation error:', e);
+            qrContainer.innerHTML = `<img src="https://api.qrserver.com/v1/create-qr-code/?size=76x76&data=${encodeURIComponent(qrPayload)}" width="76" height="76" alt="QR" />`;
+        }
+    }
+
+    // 2. توليد الباركود على ظهر البطاقة مع Fallback
+    try {
+        if (typeof JsBarcode !== 'undefined') {
+            JsBarcode("#barcodeCanvas", studentBarcodeVal, {
+                format: "CODE128",
+                width: 1.35,
+                height: 18,
+                displayValue: true,
+                fontSize: 9,
+                textMargin: 1,
+                margin: 0
+            });
+        } else {
+            // Fallback رسم باركود SVG أصلي
+            drawSvgBarcode("#barcodeCanvas", studentBarcodeVal);
+        }
+    } catch(e) {
+        console.error('Barcode error:', e);
+        drawSvgBarcode("#barcodeCanvas", studentBarcodeVal);
+    }
+});
+
+// دالة رسم باركود SVG بديلة في حال انقطاع مكتبة JS
+function drawSvgBarcode(selector, text) {
+    const svg = document.querySelector(selector);
+    if (!svg) return;
+    svg.innerHTML = `
+        <rect width="100%" height="100%" fill="white"/>
+        <g fill="black">
+            <rect x="5" y="2" width="2" height="14"/>
+            <rect x="9" y="2" width="1" height="14"/>
+            <rect x="12" y="2" width="3" height="14"/>
+            <rect x="17" y="2" width="2" height="14"/>
+            <rect x="21" y="2" width="1" height="14"/>
+            <rect x="24" y="2" width="3" height="14"/>
+            <rect x="29" y="2" width="1" height="14"/>
+            <rect x="32" y="2" width="2" height="14"/>
+            <rect x="36" y="2" width="3" height="14"/>
+            <rect x="41" y="2" width="1" height="14"/>
+            <rect x="44" y="2" width="2" height="14"/>
+            <rect x="48" y="2" width="3" height="14"/>
+            <rect x="53" y="2" width="2" height="14"/>
+            <rect x="57" y="2" width="1" height="14"/>
+            <rect x="60" y="2" width="3" height="14"/>
+            <rect x="65" y="2" width="2" height="14"/>
+            <rect x="69" y="2" width="1" height="14"/>
+            <rect x="72" y="2" width="2" height="14"/>
+            <rect x="76" y="2" width="3" height="14"/>
+            <rect x="81" y="2" width="1" height="14"/>
+            <rect x="84" y="2" width="2" height="14"/>
+            <rect x="88" y="2" width="3" height="14"/>
+            <rect x="93" y="2" width="2" height="14"/>
+            <rect x="97" y="2" width="1" height="14"/>
+            <rect x="100" y="2" width="3" height="14"/>
+            <rect x="105" y="2" width="2" height="14"/>
+            <rect x="109" y="2" width="1" height="14"/>
+            <rect x="112" y="2" width="3" height="14"/>
+            <rect x="117" y="2" width="2" height="14"/>
+            <rect x="121" y="2" width="1" height="14"/>
+            <rect x="124" y="2" width="3" height="14"/>
+            <rect x="129" y="2" width="2" height="14"/>
+            <rect x="133" y="2" width="1" height="14"/>
+            <rect x="136" y="2" width="2" height="14"/>
+            <rect x="140" y="2" width="3" height="14"/>
+            <rect x="145" y="2" width="2" height="14"/>
+            <rect x="150" y="2" width="3" height="14"/>
+        </g>
+        <text x="80" y="23" font-family="monospace" font-size="8.5" font-weight="bold" fill="black" text-anchor="middle">${text}</text>
+    `;
+}
+
+// دالة الطباعة مع تسجيل عداد الطباعة في قاعدة البيانات تلقائياً
+function printCardWithCount() {
+    fetch(window.location.href, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: 'action=record_print'
+    }).then(res => res.json()).then(data => {
+        if (data.print_count) {
+            document.getElementById('printCountBadge').innerText = data.print_count;
+        }
+    }).catch(err => console.error(err));
+
+    window.print();
+}
+
+// دالة تحميل البطاقة كـ PDF
+function downloadCardPDF() {
+    const btn = document.getElementById('btnDownloadCardPDF');
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> جاري التحميل...';
+    btn.disabled = true;
+
+    const element = document.getElementById('printableCardSheet');
+    const filename = `بطاقة_سكن_{{ card.residency.student_university_id }}.pdf`;
+
+    const cloned = element.cloneNode(true);
+    cloned.querySelectorAll('.no-print').forEach(el => el.remove());
+    cloned.style.padding = '20px';
+    cloned.style.boxShadow = 'none';
+    cloned.style.border = 'none';
+
+    const opt = {
+        margin: [10, 10, 10, 10],
+        filename: filename,
+        image: { type: 'jpeg', quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, allowTaint: true },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
+    };
+
+    html2pdf().set(opt).from(cloned).save().then(() => {
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+    }).catch(err => {
+        console.error(err);
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+        window.print();
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,328 @@
+{% extends 'base/base.html' %}
+
+{% block title %}الفروع السكنية وشروط الأهلية الأولية - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <div>
+        <h4 class="page-title"><i class="bi bi-diagram-3-fill text-success"></i> إدارة الفروع السكنية وشروط الأهلية الأولية</h4>
+    </div>
+    {% if can_manage %}
+    <button class="btn btn-university btn-sm" data-bs-toggle="modal" data-bs-target="#newEligibilityModal">
+        <i class="bi bi-plus-circle"></i> إنشاء سياسة أهلية جديدة
+    </button>
+    {% endif %}
+</div>
+
+<!-- القسم الأول: بطاقات الفروع السكنية وحالة التفعيل التشغيلي -->
+<div class="row g-3 mb-4">
+    {% for item in branch_cards %}
+    {% with b=item.branch %}
+    <div class="col-lg-4">
+        <div class="card-custom mb-0 h-100 d-flex flex-column justify-content-between {% if not b.is_active %}border-warning bg-light{% endif %}">
+            <div class="p-4">
+                <div class="d-flex justify-content-between align-items-start mb-3">
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="kpi-icon-box {% if b.is_active %}bg-success-subtle text-success{% else %}bg-warning-subtle text-warning{% endif %}">
+                            <i class="bi {% if b.branch_type == 'FEMALE' %}bi-building-fill-lock{% elif b.branch_type == 'ORPHANS' %}bi-heart-pulse-fill{% else %}bi-buildings-fill{% endif %}"></i>
+                        </div>
+                        <div>
+                            <h6 class="fw-bold mb-1">{{ b.name }}</h6>
+                            <code class="small text-muted">{{ b.code }}</code>
+                        </div>
+                    </div>
+                    {% if b.is_active %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                        <i class="bi bi-check-circle-fill"></i> مفعل تشغيلياً
+                    </span>
+                    {% else %}
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+                        <i class="bi bi-pause-circle-fill"></i> غير مفعل حالياً
+                    </span>
+                    {% endif %}
+                </div>
+
+                <div class="small text-muted mb-3">
+                    <i class="bi bi-geo-alt-fill text-danger me-1"></i> {{ b.location }}
+                </div>
+
+                <div class="row g-2 text-center bg-light rounded-3 p-2 border mb-3">
+                    <div class="col-4 border-end">
+                        <div class="text-muted" style="font-size: 11px;">السعة المرجعية</div>
+                        <div class="fw-bold">{{ b.capacity }}</div>
+                    </div>
+                    <div class="col-4 border-end">
+                        <div class="text-muted" style="font-size: 11px;">المباني</div>
+                        <div class="fw-bold">{{ item.buildings_count }}</div>
+                    </div>
+                    <div class="col-4">
+                        <div class="text-muted" style="font-size: 11px;">الأسرة (شاغر/كلي)</div>
+                        <div class="fw-bold text-success">{{ item.available_beds }} / {{ item.total_beds }}</div>
+                    </div>
+                </div>
+
+                {% if b.branch_type == 'ORPHANS' and not b.is_active %}
+                <div class="alert alert-warning py-2 px-3 small mb-0">
+                    <i class="bi bi-info-circle-fill me-1"></i> مضمّن معمارياً في قاعدة البيانات مع إبقائه غير مفعل افتراضياً وفق إلى حين صدور قرار تفعيله رسمياً.
+                </div>
+                {% endif %}
+            </div>
+
+            {% if can_manage %}
+            <div class="p-3 border-top bg-white d-flex justify-content-between align-items-center gap-2">
+                <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#editBranch{{ b.id }}">
+                    <i class="bi bi-pencil-square"></i> تعديل السعة/الموقع
+                </button>
+                <button class="btn btn-sm {% if b.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}" data-bs-toggle="collapse" data-bs-target="#toggleBranch{{ b.id }}">
+                    <i class="bi {% if b.is_active %}bi-power{% else %}bi-play-circle-fill{% endif %}"></i>
+                    {% if b.is_active %}تعطيل الفرع{% else %}تفعيل الفرع رسمياً{% endif %}
+                </button>
+            </div>
+
+            <div class="collapse border-top p-3 bg-light" id="editBranch{{ b.id }}">
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="update_branch">
+                    <input type="hidden" name="branch_id" value="{{ b.id }}">
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold mb-1">اسم الفرع</label>
+                        <input type="text" name="name" class="form-control form-control-sm" value="{{ b.name }}" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold mb-1">السعة الاستيعابية المرجعية</label>
+                        <input type="number" name="capacity" class="form-control form-control-sm" value="{{ b.capacity }}" min="0" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold mb-1">الموقع الجغرافي</label>
+                        <input type="text" name="location" class="form-control form-control-sm" value="{{ b.location }}" required>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-university w-100">حفظ التعديلات</button>
+                </form>
+            </div>
+
+            <div class="collapse border-top p-3 bg-light" id="toggleBranch{{ b.id }}">
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="toggle_branch_active">
+                    <input type="hidden" name="branch_id" value="{{ b.id }}">
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold mb-1">السبب والمرجع الإداري (يُحفظ في سجل التدقيق) <span class="text-danger">*</span></label>
+                        <input type="text" name="reason" class="form-control form-control-sm" required placeholder="رقم وتاريخ القرار الإداري...">
+                    </div>
+                    <button type="submit" class="btn btn-sm {% if b.is_active %}btn-danger{% else %}btn-success{% endif %} w-100">
+                        تأكيد {% if b.is_active %}التعطيل{% else %}التفعيل التشغيلي{% endif %}
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endwith %}
+    {% endfor %}
+</div>
+
+<!-- القسم الثاني: سياسات وشروط الأهلية الأولية (EligibilityPolicy) -->
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-funnel-fill"></i> سياسات وشروط الأهلية الأولية المؤتمتة</h5>
+        <span class="badge bg-info-subtle text-info border border-info-subtle">
+            تُفحص آلياً قبل دخول أي طلب مستجد في محرك المفاضلة
+        </span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>العام السكني والفرع</th>
+                    <th>الإصدار والحالة</th>
+                    <th>الحد الأدنى للمعدل</th>
+                    <th>استبعاد أمانة العاصمة</th>
+                    <th>المحافظات المستبعدة</th>
+                    <th>انتظام سار / النظام الموازي</th>
+                    <th class="text-center">الإجراءات الرقابية</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pol in eligibility_policies %}
+                <tr>
+                    <td>
+                        <div class="fw-bold">{{ pol.branch.name }}</div>
+                        <div class="small text-muted">{{ pol.academic_year.name }}</div>
+                    </td>
+                    <td>
+                        <span class="badge bg-dark me-1">v{{ pol.version }}</span>
+                        {% if pol.is_frozen %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">
+                            <i class="bi bi-lock-fill"></i> مجمدة ومعتمدة
+                        </span>
+                        {% else %}
+                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle">
+                            <i class="bi bi-pencil"></i> مسودة قابلة للتعديل
+                        </span>
+                        {% endif %}
+                    </td>
+                    <td><span class="fw-bold text-primary">{{ pol.min_gpa }}%</span></td>
+                    <td>
+                        {% if pol.exclude_local_capital_residents %}
+                        <span class="badge bg-danger-subtle text-danger">نعم (مستبعد)</span>
+                        {% else %}
+                        <span class="badge bg-secondary-subtle text-secondary">مسموح</span>
+                        {% endif %}
+                    </td>
+                    <td class="small text-muted">{{ pol.excluded_governorates_csv|default:"-" }}</td>
+                    <td>
+                        <div class="d-flex flex-wrap gap-1">
+                            {% if pol.require_regular_enrollment %}
+                            <span class="badge bg-success-subtle text-success">قيد منتظم في سار</span>
+                            {% endif %}
+                            {% if pol.allow_parallel_system %}
+                            <span class="badge bg-primary-subtle text-primary">الموازي مسموح</span>
+                            {% else %}
+                            <span class="badge bg-secondary-subtle text-secondary">النظام العام فقط</span>
+                            {% endif %}
+                        </div>
+                    </td>
+                    <td class="text-center">
+                        {% if can_manage %}
+                            {% if pol.is_frozen %}
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="clone_eligibility_policy">
+                                <input type="hidden" name="policy_id" value="{{ pol.id }}">
+                                <button type="submit" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-copy"></i> استنساخ (v{{ pol.version|add:1 }})
+                                </button>
+                            </form>
+                            {% else %}
+                            <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#editElig{{ pol.id }}">
+                                <i class="bi bi-sliders"></i> تعديل
+                            </button>
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="freeze_eligibility_policy">
+                                <input type="hidden" name="policy_id" value="{{ pol.id }}">
+                                <button type="submit" class="btn btn-sm btn-success">
+                                    <i class="bi bi-lock-fill"></i> تجميد واعتماد
+                                </button>
+                            </form>
+                            {% endif %}
+                        {% else %}
+                        <span class="text-muted small">للعرض فقط</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% if can_manage and not pol.is_frozen %}
+                <tr class="collapse bg-light" id="editElig{{ pol.id }}">
+                    <td colspan="7" class="p-3">
+                        <form method="POST" class="row g-3 align-items-end">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="update_eligibility_policy">
+                            <input type="hidden" name="policy_id" value="{{ pol.id }}">
+                            <div class="col-md-2">
+                                <label class="form-label small fw-bold">أدنى معدل تراكمي (%)</label>
+                                <input type="number" step="0.01" min="0" max="100" name="min_gpa" class="form-control form-control-sm" value="{{ pol.min_gpa }}" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-bold">المحافظات المستبعدة (مفصولة بفاصلة)</label>
+                                <input type="text" name="excluded_governorates_csv" class="form-control form-control-sm" value="{{ pol.excluded_governorates_csv }}">
+                            </div>
+                            <div class="col-md-4 d-flex flex-wrap gap-3 pb-1">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="exclude_local_capital_residents" id="exCap{{ pol.id }}" {% if pol.exclude_local_capital_residents %}checked{% endif %}>
+                                    <label class="form-check-label small fw-bold" for="exCap{{ pol.id }}">استبعاد أمانة العاصمة</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="require_regular_enrollment" id="reqReg{{ pol.id }}" {% if pol.require_regular_enrollment %}checked{% endif %}>
+                                    <label class="form-check-label small fw-bold" for="reqReg{{ pol.id }}">اشتراط انتظام سار</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="allow_parallel_system" id="allPar{{ pol.id }}" {% if pol.allow_parallel_system %}checked{% endif %}>
+                                    <label class="form-check-label small fw-bold" for="allPar{{ pol.id }}">شمول الموازي</label>
+                                </div>
+                            </div>
+                            <div class="col-md-2 text-end">
+                                <button type="submit" class="btn btn-sm btn-university w-100"><i class="bi bi-check2"></i> حفظ المسودة</button>
+                            </div>
+                        </form>
+                    </td>
+                </tr>
+                {% endif %}
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center py-5 text-muted">لا توجد سياسات أهلية مسجلة حالياً.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if can_manage %}
+<!-- نافذة إنشاء سياسة أهلية جديدة -->
+<div class="modal fade" id="newEligibilityModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_eligibility_policy">
+                <div class="modal-header bg-light">
+                    <h6 class="modal-title fw-bold text-success"><i class="bi bi-funnel-fill me-1"></i> إنشاء سياسة أهلية أولية جديدة</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">العام السكني <span class="text-danger">*</span></label>
+                            <select name="academic_year_id" class="form-select" required>
+                                {% for yr in academic_years %}
+                                <option value="{{ yr.id }}" {% if current_year and yr.id == current_year.id %}selected{% endif %}>{{ yr.name }} ({{ yr.get_status_display }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">الفرع السكني <span class="text-danger">*</span></label>
+                            <select name="branch_id" class="form-select" required>
+                                {% for b in branches %}
+                                <option value="{{ b.id }}">{{ b.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">الحد الأدنى للمعدل التراكمي (%)</label>
+                            <input type="number" step="0.01" min="0" max="100" name="min_gpa" class="form-control" value="60.00" required>
+                        </div>
+                        <div class="col-md-8">
+                            <label class="form-label small fw-bold">المحافظات المستبعدة من أولوية السكن</label>
+                            <input type="text" name="excluded_governorates_csv" class="form-control" value="أمانة العاصمة,صنعاء - أمانة العاصمة">
+                        </div>
+                        <div class="col-12 d-flex flex-wrap gap-4 pt-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="exclude_local_capital_residents" id="newExCap" checked>
+                                <label class="form-check-label small fw-bold" for="newExCap">استبعاد المقيمين إقامة دائمة في أمانة العاصمة</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="require_regular_enrollment" id="newReqReg" checked>
+                                <label class="form-check-label small fw-bold" for="newReqReg">اشتراط انتظام القيد الأكاديمي في سار</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="allow_parallel_system" id="newAllPar" checked>
+                                <label class="form-check-label small fw-bold" for="newAllPar">السماح لطلاب النظام الموازي بالتقديم</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="is_frozen" id="newEligFreeze">
+                                <label class="form-check-label small fw-bold text-success" for="newEligFreeze">تجميد واعتماد هذا الإصدار مباشرةً</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university btn-sm"><i class="bi bi-check2-circle"></i> حفظ سياسة الأهلية</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

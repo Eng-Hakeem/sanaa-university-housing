@@ -1,0 +1,209 @@
+{% extends 'base/base.html' %}
+
+{% block title %}إدارة قوائم الانتظار والترشيح التلقائي - سكن جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <div>
+        <h4 class="page-title"><i class="bi bi-hourglass-split text-warning"></i> إدارة قوائم الانتظار ومُهل تأكيد الترشيح</h4>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <form method="POST" class="d-inline">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="displace_expired">
+            <button type="submit" class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-alarm-fill me-1"></i> فحص وإزاحة الترشيحات منتهية المهلة
+            </button>
+        </form>
+        <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2 fw-bold">
+            <i class="bi bi-clock-history me-1"></i> صلاحية: لجنة القبول والمفاضلة
+        </span>
+    </div>
+</div>
+
+<!-- بطاقات شواغر الفروع وأزرار الإزاحة التلقائية -->
+<div class="row g-3 mb-4">
+    {% for bs in branch_stats %}
+    <div class="col-md-6">
+        <div class="card-custom p-3 border-start border-4 {% if bs.vacant_beds > 0 %}border-success{% else %}border-secondary{% endif %} mb-0">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h6 class="fw-bold mb-1 text-success"><i class="bi bi-building me-1"></i> {{ bs.branch.name }}</h6>
+                    <div class="small text-muted">
+                        الأسرة الشاغرة: <strong class="text-dark">{{ bs.vacant_beds }}</strong>
+                        • في الانتظار: <strong class="text-warning">{{ bs.waiting_count }}</strong>
+                        • مرشحون قيد المهلة: <strong class="text-primary">{{ bs.nominated_count }}</strong>
+                        {% if bs.expired_count > 0 %}
+                        • <span class="text-danger fw-bold">منتهية المهلة: {{ bs.expired_count }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="d-flex gap-1 flex-wrap">
+                    {% if bs.expired_count > 0 %}
+                    <form method="POST" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="displace_expired">
+                        <input type="hidden" name="branch_id" value="{{ bs.branch.id }}">
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                            <i class="bi bi-x-octagon"></i> إزاحة المنتهين ({{ bs.expired_count }})
+                        </button>
+                    </form>
+                    {% endif %}
+                    {% if bs.vacant_beds > 0 and bs.waiting_count > 0 %}
+                    <form method="POST" class="d-inline">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="auto_displace">
+                        <input type="hidden" name="branch_id" value="{{ bs.branch.id }}">
+                        <button type="submit" class="btn btn-sm btn-gold fw-bold" onclick="return confirm('هل تريد ترشيح أعلى {{ bs.vacant_beds }} طلاب تلقائياً وإعادة ترقيم القائمة؟');">
+                            <i class="bi bi-shuffle me-1"></i> ترشيح الشواغر آلياً ({{ bs.vacant_beds }})
+                        </button>
+                    </form>
+                    {% elif bs.vacant_beds <= 0 %}
+                    <span class="badge bg-secondary-subtle text-secondary border">لا توجد شواغر حالياً</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- 1. قائمة الانتظار النشطة المرتبة بالنقاط -->
+<div class="card-custom mb-4">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-list-ol me-2"></i> قائمة الانتظار النشطة المرتبة وفق النقاط</h5>
+        <span class="badge bg-warning text-dark">{{ waitlist.count }} في الانتظار</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size: 13.5px;">
+            <thead class="table-light">
+                <tr>
+                    <th>الترتيب</th>
+                    <th>اسم الطالب</th>
+                    <th>الفرع والكلية</th>
+                    <th>المحافظة</th>
+                    <th>درجة المفاضلة</th>
+                    <th>حالة القيد</th>
+                    <th class="text-center">إجراء الترشيح</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for w in waitlist %}
+                <tr>
+                    <td class="fw-bold fs-6 text-warning">#{{ w.rank }}</td>
+                    <td>
+                        <div class="fw-bold">{{ w.application.student_name }}</div>
+                        <small class="text-muted">سار: <code>{{ w.application.student_university_id }}</code></small>
+                    </td>
+                    <td>{{ w.branch.name }}<br><small class="text-muted">{{ w.application.college }}</small></td>
+                    <td>{{ w.application.governorate }}</td>
+                    <td><strong class="text-success">{{ w.application.merit_score }} نقطة</strong> <small class="text-muted">({{ w.application.gpa }}%)</small></td>
+                    <td><span class="badge bg-warning-subtle text-dark border border-warning-subtle">{{ w.get_status_display }}</span></td>
+                    <td class="text-center">
+                        <form method="POST" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="entry_id" value="{{ w.id }}">
+                            <button type="submit" class="btn btn-sm btn-university">
+                                <i class="bi bi-arrow-up-circle me-1"></i> ترشيح للقبول المبدئي
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center text-muted py-4">قائمة الانتظار النشطة فارغة حالياً</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 2. المرشحون قيد مهلة الاستجابة والتأكيد (response_deadline) -->
+<div class="card-custom mb-4">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-stopwatch-fill text-primary me-2"></i> المرشحون من قائمة الانتظار قيد مهلة الاستجابة واستكمال الإجراءات</h5>
+        <span class="badge bg-primary">{{ nominated_entries.count }} مرشح</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+            <thead class="table-light">
+                <tr>
+                    <th>الطالب المرشح</th>
+                    <th>الفرع</th>
+                    <th>وقت الترشيح</th>
+                    <th>الموعد النهائي للاستجابة (المهلة)</th>
+                    <th>حالة طلب القبول</th>
+                    <th class="text-center">ملف الطلب</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for n in nominated_entries %}
+                <tr>
+                    <td>
+                        <div class="fw-bold">{{ n.application.student_name }}</div>
+                        <small class="text-muted"><code>{{ n.application.application_number }}</code> — {{ n.application.student_university_id }}</small>
+                    </td>
+                    <td>{{ n.branch.name }}</td>
+                    <td class="small">{{ n.nominated_at|date:"Y/m/d H:i"|default:"--" }}</td>
+                    <td>
+                        {% if n.response_deadline %}
+                            {% if n.response_deadline < now and n.application.status == 'MERIT_APPROVED' %}
+                            <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                                <i class="bi bi-exclamation-triangle-fill"></i> انتهت في {{ n.response_deadline|date:"Y/m/d H:i" }}
+                            </span>
+                            {% else %}
+                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                                <i class="bi bi-clock"></i> حتى {{ n.response_deadline|date:"Y/m/d H:i" }}
+                            </span>
+                            {% endif %}
+                        {% else %}
+                        <span class="text-muted">--</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">{{ n.application.get_status_display }}</span>
+                    </td>
+                    <td class="text-center">
+                        <a href="{% url 'application_detail' n.application_id %}" class="btn btn-sm btn-outline-primary py-1 px-2">
+                            <i class="bi bi-folder2-open"></i> متابعة الطلب
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-muted py-4">لا يوجد مرشحون قيد مهلة الاستجابة حالياً</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if history_entries %}
+<!-- 3. أرشيف القيود المزاحة أو المؤكدة -->
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-archive me-2"></i> سجل قيود الانتظار المزاحة أو المكتملة</h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0" style="font-size: 12.5px;">
+            <thead class="table-light">
+                <tr>
+                    <th>الطالب</th>
+                    <th>الفرع</th>
+                    <th>حالة القيد</th>
+                    <th>سبب الإزاحة / الملاحظة</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for h in history_entries %}
+                <tr>
+                    <td class="fw-bold">{{ h.application.student_name }} <small class="text-muted">({{ h.application.student_university_id }})</small></td>
+                    <td>{{ h.branch.name }}</td>
+                    <td><span class="badge bg-secondary">{{ h.get_status_display }}</span></td>
+                    <td class="text-muted">{{ h.displacement_reason|default:"--" }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

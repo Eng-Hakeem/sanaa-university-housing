@@ -1,0 +1,294 @@
+{% extends 'base/base.html' %}
+
+{% block title %}سياسات القبول والأوزان - سكن جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h4 class="fw-bold text-success mb-1">سياسات القبول والأوزان ومعايير المفاضلة</h4>
+        <p class="text-muted small mb-0">ضبط أوزان المعايير وقواعد كسر التعادل وتجميد السياسات قبل تشغيل المفاضلة</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <span class="badge bg-warning-subtle text-warning border border-warning-subtle px-3 py-2 fw-bold">
+            <i class="bi bi-award me-1"></i> صلاحية حصرية لـ: مدير الإسكان
+        </span>
+        <button class="btn btn-university btn-sm" data-bs-toggle="modal" data-bs-target="#createPolicyModal">
+            <i class="bi bi-plus-circle me-1"></i> إضافة سياسة وأوزان جديدة
+        </button>
+    </div>
+</div>
+
+<div class="row g-4">
+    {% for p in policies %}
+    <div class="col-12 col-lg-6">
+        <div class="card-custom p-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                    <h5 class="fw-bold text-success mb-0">{{ p.branch.name }}</h5>
+                    <small class="text-muted">العام: {{ p.academic_year.name }} • الإصدار v{{ p.version }}</small>
+                </div>
+                {% if p.is_frozen %}
+                <span class="badge bg-success px-3 py-2"><i class="bi bi-lock-fill me-1"></i> مجمدة ومعتمدة للمفاضلة</span>
+                {% else %}
+                <span class="badge bg-warning text-dark px-3 py-2"><i class="bi bi-pencil me-1"></i> مسودة قابلة للتعديل</span>
+                {% endif %}
+            </div>
+
+            <div class="bg-light p-3 rounded-3 mb-3 border">
+                <div class="row g-2 text-center" style="font-size: 12px;">
+                    <div class="col-6 col-sm-3 border-sm-end">
+                        <div class="text-muted small">البعد الجغرافي</div>
+                        <strong class="text-success fs-5">{{ p.weight_distance }}%</strong>
+                    </div>
+                    <div class="col-6 col-sm-3 border-sm-end">
+                        <div class="text-muted small">المعدل التراكمي</div>
+                        <strong class="text-success fs-5">{{ p.weight_gpa }}%</strong>
+                    </div>
+                    <div class="col-6 col-sm-3 border-sm-end">
+                        <div class="text-muted small">أولوية الكلية</div>
+                        <strong class="text-success fs-5">{{ p.weight_college_priority }}%</strong>
+                    </div>
+                    <div class="col-6 col-sm-3">
+                        <div class="text-muted small">نوع النظام (عام/موازي)</div>
+                        <strong class="text-success fs-5">{{ p.weight_system }}%</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-2 bg-light rounded-3 border mb-3 small">
+                <div class="d-flex justify-content-between mb-1">
+                    <strong class="text-dark"><i class="bi bi-mortarboard-fill text-success me-1"></i> أولوية النظام العام قبل الموازي:</strong>
+                    {% if p.prioritize_general_system %}
+                    <span class="badge bg-success-subtle text-success border"><i class="bi bi-check-circle-fill me-1"></i> مفعلة (أولوية مطلقة للعام)</span>
+                    {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary border">مفاضلة بالنقاط فقط</span>
+                    {% endif %}
+                </div>
+                <div class="mt-2 pt-2 border-top">
+                    <strong class="text-dark d-block mb-1"><i class="bi bi-diagram-3 me-1"></i> ترتيب أولويات الكليات:</strong>
+                    <span class="text-muted font-monospace" style="font-size: 11px;">{{ p.college_priority_order|default:"حاسوب ➔ طب ➔ هندسة ➔ علوم ➔ تجارة ➔ آداب ➔ بترول" }}</span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label small fw-bold text-muted">ترتيب قواعد كسر التعادل (Tie-Breaker):</label>
+                <div class="p-2 bg-light border rounded small font-monospace">
+                    <code>{{ p.tie_breaker_order }}</code>
+                </div>
+                {% if p.notes %}
+                <div class="small text-muted mt-1"><i class="bi bi-chat-left-text me-1"></i> {{ p.notes }}</div>
+                {% endif %}
+            </div>
+
+            <div class="d-flex gap-2">
+                {% if not p.is_frozen %}
+                <button type="button" class="btn btn-sm btn-outline-primary flex-grow-1" data-bs-toggle="modal" data-bs-target="#editPolicyModal{{ p.id }}">
+                    <i class="bi bi-sliders me-1"></i> تعديل مسودة الأوزان
+                </button>
+                <form method="POST" class="d-inline flex-grow-1" onsubmit="return confirm('بعد تجميد السياسة تصبح غير قابلة للتعديل المباشر؛ متابعة؟');">
+                    {% csrf_token %}
+                    <input type="hidden" name="policy_id" value="{{ p.id }}">
+                    <input type="hidden" name="action" value="freeze">
+                    <button type="submit" class="btn btn-university btn-sm w-100">
+                        <i class="bi bi-shield-check me-1"></i> تجميد واعتماد نهائي
+                    </button>
+                </form>
+                {% else %}
+                <form method="POST" class="d-inline flex-grow-1">
+                    {% csrf_token %}
+                    <input type="hidden" name="policy_id" value="{{ p.id }}">
+                    <input type="hidden" name="action" value="clone_new_version">
+                    <button type="submit" class="btn btn-outline-success btn-sm w-100">
+                        <i class="bi bi-files me-1"></i> استنساخ كإصدار جديد قابل للتعديل (v{{ p.version|add:1 }})
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+
+            <!-- Modal تعديل أوزان السياسة -->
+            <div class="modal fade" id="editPolicyModal{{ p.id }}" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog modal-lg text-start">
+                    <div class="modal-content">
+                        <form method="POST">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="update_weights">
+                            <input type="hidden" name="policy_id" value="{{ p.id }}">
+                            <div class="modal-header bg-success text-white">
+                                <h5 class="modal-title fw-bold">
+                                    <i class="bi bi-sliders me-2"></i> تعديل أوزان سياسة القبول: {{ p.branch.name }} (v{{ p.version }})
+                                </h5>
+                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body p-4">
+                                <div class="row g-3">
+                                    <div class="col-md-3">
+                                        <label class="form-label fw-bold small">البعد الجغرافي (%) <span class="text-danger">*</span></label>
+                                        <input type="number" step="0.5" min="0" max="100" name="weight_distance" class="form-control" value="{{ p.weight_distance }}" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label fw-bold small">المعدل التراكمي (%) <span class="text-danger">*</span></label>
+                                        <input type="number" step="0.5" min="0" max="100" name="weight_gpa" class="form-control" value="{{ p.weight_gpa }}" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label fw-bold small">أولوية الكلية (%) <span class="text-danger">*</span></label>
+                                        <input type="number" step="0.5" min="0" max="100" name="weight_college_priority" class="form-control" value="{{ p.weight_college_priority }}" required>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label fw-bold small">نوع النظام (%) <span class="text-danger">*</span></label>
+                                        <input type="number" step="0.5" min="0" max="100" name="weight_system" class="form-control" value="{{ p.weight_system }}" required>
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="form-check form-switch p-2 bg-light rounded border">
+                                            <input class="form-check-input ms-0 me-2" type="checkbox" name="prioritize_general_system" id="edit_prioritize_general{{ p.id }}" {% if p.prioritize_general_system %}checked{% endif %}>
+                                            <label class="form-check-label fw-bold small" for="edit_prioritize_general{{ p.id }}">
+                                                <i class="bi bi-mortarboard-fill text-success me-1"></i> أولوية النظام العام قبل الموازي (قبول طلبة العام أولاً)
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label fw-bold small"><i class="bi bi-diagram-3 me-1"></i> ترتيب أولويات الكليات (مفصولة بفواصل)</label>
+                                        <input type="text" name="college_priority_order" class="form-control font-monospace" value="{{ p.college_priority_order|default:'حاسوب,طب,هندسة,علوم,تجارة,آداب,بترول,صيدلة,زراعة,تربية,شريعة' }}" placeholder="حاسوب,طب,هندسة,علوم,تجارة,آداب,بترول,صيدلة,زراعة,تربية,شريعة">
+                                        <small class="text-muted" style="font-size: 11px;">الكليات الأولى في القائمة تمنح الأولوية وأعلى درجات الاستحقاق السكني.</small>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label fw-bold small">ترتيب قواعد كسر التعادل (Tie-Breaker)</label>
+                                        <select name="tie_breaker_order" class="form-select">
+                                            <option value="SYSTEM_FIRST,GPA_DESC,DISTANCE_DESC,LEVEL_ASC,APPLICATION_TIME_ASC" {% if p.tie_breaker_order == 'SYSTEM_FIRST,GPA_DESC,DISTANCE_DESC,LEVEL_ASC,APPLICATION_TIME_ASC' %}selected{% endif %}>
+                                                أولوية النظام (عام أولاً) ➔ المعدل التراكمي ➔ البعد الجغرافي ➔ أسبقية التقديم
+                                            </option>
+                                            <option value="GPA_DESC,DISTANCE_DESC,LEVEL_ASC,APPLICATION_TIME_ASC" {% if p.tie_breaker_order == 'GPA_DESC,DISTANCE_DESC,LEVEL_ASC,APPLICATION_TIME_ASC' %}selected{% endif %}>
+                                                المعدل التراكمي ➔ البعد الجغرافي ➔ المستوى الأقدم ➔ أسبقية التقديم
+                                            </option>
+                                            <option value="DISTANCE_DESC,GPA_DESC,LEVEL_ASC,APPLICATION_TIME_ASC" {% if p.tie_breaker_order == 'DISTANCE_DESC,GPA_DESC,LEVEL_ASC,APPLICATION_TIME_ASC' %}selected{% endif %}>
+                                                البعد الجغرافي ➔ المعدل التراكمي ➔ المستوى الأقدم ➔ أسبقية التقديم
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label fw-bold small">ملاحظات ومبررات التعديل</label>
+                                        <textarea name="notes" rows="2" class="form-control" placeholder="أدخل أسباب تعديل الأوزان أو القرارات الإدارية المرتبطة...">{{ p.notes }}</textarea>
+                                    </div>
+                                </div>
+                                <div class="alert alert-warning py-2 px-3 small mt-3 mb-0">
+                                    <i class="bi bi-exclamation-triangle me-1"></i> تنبيه: يجب أن يكون مجموع الأوزان الأربعة مساوياً لـ 100%.
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                                <button type="submit" class="btn btn-university">
+                                    <i class="bi bi-check-circle me-1"></i> حفظ الأوزان المعدلة
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12 text-center py-5 text-muted">
+        <i class="bi bi-journal-x fs-1 d-block mb-2"></i>
+        لا توجد سياسات قبول مسجلة. انقر على "إضافة سياسة وأوزان جديدة" لإنشاء أول سياسة.
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Modal: إضافة سياسة وأوزان جديدة -->
+<div class="modal fade" id="createPolicyModal" tabindex="-1" aria-labelledby="createPolicyModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_policy">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title fw-bold" id="createPolicyModalLabel">
+                        <i class="bi bi-plus-circle me-2"></i> إضافة سياسة قبول وأوزان جديدة
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small">العام السكني <span class="text-danger">*</span></label>
+                            <select name="academic_year_id" class="form-select" required>
+                                {% for y in academic_years %}
+                                <option value="{{ y.id }}">{{ y.name }} ({{ y.get_status_display }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold small">الفرع السكني <span class="text-danger">*</span></label>
+                            <select name="branch_id" class="form-select" required>
+                                {% for b in branches %}
+                                <option value="{{ b.id }}">{{ b.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold small">البعد الجغرافي (%) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.5" min="0" max="100" name="weight_distance" class="form-control" value="35" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold small">المعدل التراكمي (%) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.5" min="0" max="100" name="weight_gpa" class="form-control" value="30" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold small">أولوية الكلية (%) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.5" min="0" max="100" name="weight_college_priority" class="form-control" value="25" required>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label fw-bold small">نوع النظام (%) <span class="text-danger">*</span></label>
+                            <input type="number" step="0.5" min="0" max="100" name="weight_system" class="form-control" value="10" required>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check form-switch p-2 bg-light rounded border">
+                                <input class="form-check-input ms-0 me-2" type="checkbox" name="prioritize_general_system" id="create_prioritize_general" checked>
+                                <label class="form-check-label fw-bold small" for="create_prioritize_general">
+                                    <i class="bi bi-mortarboard-fill text-success me-1"></i> أولوية النظام العام قبل الموازي (قبول طلبة العام أولاً)
+                                </label>
+                            </div>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-bold small"><i class="bi bi-diagram-3 me-1"></i> ترتيب أولويات الكليات (مفصولة بفواصل)</label>
+                            <input type="text" name="college_priority_order" class="form-control font-monospace" value="حاسوب,طب,هندسة,علوم,تجارة,آداب,بترول,صيدلة,زراعة,تربية,شريعة" placeholder="حاسوب,طب,هندسة,علوم,تجارة,آداب,بترول,صيدلة,زراعة,تربية,شريعة">
+                            <small class="text-muted" style="font-size: 11px;">تمنح الكليات بالترتيب الأسبقية في المفاضلة وتوزيع الشواغر السكنية.</small>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-bold small">ترتيب قواعد كسر التعادل (Tie-Breaker)</label>
+                            <select name="tie_breaker_order" class="form-select">
+                                <option value="SYSTEM_FIRST,GPA_DESC,DISTANCE_DESC,LEVEL_ASC,APPLICATION_TIME_ASC" selected>
+                                    أولوية النظام (عام أولاً) ➔ المعدل التراكمي ➔ البعد الجغرافي ➔ أسبقية التقديم
+                                </option>
+                                <option value="GPA_DESC,DISTANCE_DESC,LEVEL_ASC,APPLICATION_TIME_ASC">
+                                    المعدل التراكمي ➔ البعد الجغرافي ➔ المستوى الأقدم ➔ أسبقية التقديم
+                                </option>
+                                <option value="DISTANCE_DESC,GPA_DESC,LEVEL_ASC,APPLICATION_TIME_ASC">
+                                    البعد الجغرافي ➔ المعدل التراكمي ➔ المستوى الأقدم ➔ أسبقية التقديم
+                                </option>
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label fw-bold small">ملاحظات السياسة</label>
+                            <textarea name="notes" rows="2" class="form-control" placeholder="ملاحظات توثيقية لاعتماد السياسة..."></textarea>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" name="is_frozen" id="create_is_frozen">
+                                <label class="form-check-label fw-bold small" for="create_is_frozen">
+                                    تجميد السياسة فوراً واعتمادها للمفاضلة المباشرة
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university">
+                        <i class="bi bi-check-circle me-1"></i> إنشاء واعتماد السياسة
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

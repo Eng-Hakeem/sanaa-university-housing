@@ -1,0 +1,165 @@
+{% extends 'base/base.html' %}
+
+{% block title %}لوحة التحكم - سكن جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-speedometer2 text-success"></i> لوحة التحكم</h4>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        {% if perms.can_applications_list %}
+        <a href="{% url 'applications_list' %}" class="btn btn-university btn-sm">
+            <i class="bi bi-person-lines-fill"></i> الطلبات
+        </a>
+        {% endif %}
+        {% if perms.can_merit %}
+        <a href="{% url 'final_admission' %}" class="btn btn-gold btn-sm">
+            <i class="bi bi-patch-check"></i> القبول النهائي
+        </a>
+        {% endif %}
+        {% if perms.can_reports %}
+        <a href="{% url 'reports' %}" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-file-earmark-bar-graph"></i> التقارير
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 4 مؤشرات رئيسية نظيفة ومتجاوبة -->
+<div class="row g-2 g-sm-3 mb-3">
+    <div class="col-6 col-xl-3">
+        <div class="card-custom p-3 mb-0 h-100 border-start border-4 border-success">
+            <div class="text-muted small fw-bold">إجمالي الطلبات</div>
+            <h3 class="fw-bold text-success mb-0 mt-1">{{ total_apps }}</h3>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card-custom p-3 mb-0 h-100 border-start border-4 border-warning">
+            <div class="text-muted small fw-bold">القبول المبدئي</div>
+            <h3 class="fw-bold text-warning mb-0 mt-1">{{ merit_apps }}</h3>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card-custom p-3 mb-0 h-100 border-start border-4 border-primary">
+            <div class="text-muted small fw-bold">القبول النهائي</div>
+            <h3 class="fw-bold text-primary mb-0 mt-1">{{ final_apps }}</h3>
+        </div>
+    </div>
+    <div class="col-6 col-xl-3">
+        <div class="card-custom p-3 mb-0 h-100 border-start border-4 border-info">
+            <div class="text-muted small fw-bold">نسبة الإشغال</div>
+            <h3 class="fw-bold text-info mb-0 mt-1">{{ occupancy_rate }}%</h3>
+            <small class="text-muted">{{ occupied_beds }} / {{ total_beds }} سرير</small>
+        </div>
+    </div>
+</div>
+
+<!-- شريط مؤشرات التشغيل السريع -->
+<div class="card-custom p-3 mb-3">
+    <div class="row g-2 text-center small">
+        <div class="col-6 col-md-3">
+            <div class="p-2 rounded bg-light">
+                <span class="text-muted d-block">الحضور اليوم</span>
+                <strong class="text-success fs-6">{{ today_present }}</strong>
+                <span class="text-muted">/ غياب {{ today_absent }}</span>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-2 rounded bg-light">
+                <span class="text-muted d-block">إجازات معلقة</span>
+                <strong class="text-warning fs-6">{{ pending_leaves }}</strong>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-2 rounded bg-light">
+                <span class="text-muted d-block">حوافظ مسددة</span>
+                <strong class="text-success fs-6">{{ paid_hafithas }}</strong>
+            </div>
+        </div>
+        <div class="col-6 col-md-3">
+            <div class="p-2 rounded bg-light">
+                <span class="text-muted d-block">تظلمات / غرامات</span>
+                <strong class="text-danger fs-6">{{ pending_appeals }} / {{ unsettled_fines }}</strong>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="{% if can_see_audit %}col-12 col-lg-7{% else %}col-12{% endif %}">
+        <div class="card-custom mb-0">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-person-badge"></i> أحدث طلبات التسكين</h5>
+                {% if perms.can_applications_list %}
+                <a href="{% url 'applications_list' %}" class="btn btn-sm btn-outline-success">عرض الكل</a>
+                {% endif %}
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>رقم الطلب</th>
+                            <th>الطالب</th>
+                            <th>الكلية</th>
+                            <th>الحالة</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for app in recent_apps %}
+                        <tr>
+                            <td>
+                                {% if perms.can_applications_list %}
+                                <a href="{% url 'application_detail' app.id %}" class="text-decoration-none text-success fw-bold"><code>{{ app.application_number }}</code></a>
+                                {% else %}
+                                <code>{{ app.application_number }}</code>
+                                {% endif %}
+                            </td>
+                            <td class="fw-semibold">{{ app.student_name }}</td>
+                            <td class="small">{{ app.college }}</td>
+                            <td>
+                                {% if app.status == 'FINAL_APPROVED' or app.status == 'BED_ALLOCATED' %}
+                                <span class="badge bg-success-subtle text-success">{{ app.get_status_display }}</span>
+                                {% elif app.status == 'REJECTED' or app.status == 'INELIGIBLE' %}
+                                <span class="badge bg-danger-subtle text-danger">{{ app.get_status_display }}</span>
+                                {% else %}
+                                <span class="badge bg-warning-subtle text-dark">{{ app.get_status_display }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center text-muted py-4">لا توجد طلبات مسجلة.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {% if can_see_audit %}
+    <div class="col-12 col-lg-5">
+        <div class="card-custom mb-0">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-shield-check"></i> آخر عمليات التدقيق</h5>
+                <a href="{% url 'audit_log' %}" class="btn btn-sm btn-outline-success">السجل</a>
+            </div>
+            <div class="p-3">
+                <div class="list-group list-group-flush small">
+                    {% for log in recent_logs %}
+                    <div class="list-group-item px-0 py-2">
+                        <div class="d-flex justify-content-between gap-2">
+                            <strong class="text-success text-truncate">{% if log.user %}{{ log.user.get_full_name|default:log.user.username }}{% else %}النظام{% endif %}</strong>
+                            <small class="text-muted text-nowrap">{{ log.timestamp|date:"m/d H:i" }}</small>
+                        </div>
+                        <div class="text-muted">{{ log.details|truncatechars:65 }}</div>
+                    </div>
+                    {% empty %}
+                    <div class="text-center text-muted py-3">لا توجد عمليات مسجلة.</div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

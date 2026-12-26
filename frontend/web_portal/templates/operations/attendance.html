@@ -1,0 +1,172 @@
+{% extends 'base/base.html' %}
+
+{% block title %}الحضور والغياب اليومي للمباني - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <div>
+        <h4 class="page-title"><i class="bi bi-clipboard-check-fill text-success"></i> كشوف الحضور والغياب اليومية للمباني</h4>
+    </div>
+    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+        <i class="bi bi-calendar-day"></i> تاريخ اليوم: {{ today|date:"Y/m/d" }}
+    </span>
+</div>
+
+<!-- مؤشرات حضور اليوم -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 h-100 d-flex flex-row align-items-center gap-3">
+            <div class="kpi-icon-box bg-success-subtle text-success"><i class="bi bi-person-check-fill"></i></div>
+            <div>
+                <div class="text-muted small fw-bold">حاضر اليوم</div>
+                <h4 class="fw-bold mb-0 text-success">{{ present_count }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 h-100 d-flex flex-row align-items-center gap-3">
+            <div class="kpi-icon-box bg-danger-subtle text-danger"><i class="bi bi-person-x-fill"></i></div>
+            <div>
+                <div class="text-muted small fw-bold">غائب اليوم</div>
+                <h4 class="fw-bold mb-0 text-danger">{{ absent_count }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 h-100 d-flex flex-row align-items-center gap-3">
+            <div class="kpi-icon-box bg-info-subtle text-info"><i class="bi bi-door-open-fill"></i></div>
+            <div>
+                <div class="text-muted small fw-bold">في إجازة معتمدة</div>
+                <h4 class="fw-bold mb-0 text-info">{{ on_leave_count }}</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 h-100 d-flex flex-row align-items-center gap-3">
+            <div class="kpi-icon-box bg-warning-subtle text-warning"><i class="bi bi-clock-fill"></i></div>
+            <div>
+                <div class="text-muted small fw-bold">تأخر بتصريح معتمد</div>
+                <h4 class="fw-bold mb-0 text-warning">{{ late_permitted_count }}</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- شريط توليد كشف المبنى الآلي -->
+<div class="card-custom mb-4">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-magic"></i> توليد / تحديث كشف التحضير الآلي للمبنى</h5>
+        <span class="badge bg-light text-secondary border">يدرج المقيمين النشطين تلقائياً ويعكس حالة الإجازات السارية</span>
+    </div>
+    <div class="p-3">
+        <form method="POST" class="row g-3 align-items-end">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="generate_sheet">
+            <div class="col-md-5">
+                <label class="form-label small fw-bold">اختر المبنى السكني ضمن نطاقك <span class="text-danger">*</span></label>
+                <select name="building_id" class="form-select" required>
+                    <option value="">-- اختر المبنى السكني --</option>
+                    {% for b in buildings %}
+                    <option value="{{ b.id }}" {% if selected_building_id == b.id|stringformat:"s" %}selected{% endif %}>
+                        {{ b.name }} ({{ b.code }}) — {{ b.branch.name }}
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label small fw-bold">وردية التحضير المعتمدة</label>
+                <select name="shift_name" class="form-select">
+                    {% for s_name in distinct_shift_names %}
+                    <option value="{{ s_name }}" {% if shift_name == s_name %}selected{% endif %}>{{ s_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-university w-100">
+                    <i class="bi bi-lightning-charge-fill"></i> توليد كشف المبنى اليومي
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- جدول سجلات الحضور والغياب -->
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-table"></i> سجلات التحضير المرصودة ({{ records|length }})</h5>
+        <form method="GET" class="d-flex align-items-center gap-2">
+            <select name="building_id" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                <option value="">كل المباني المخولة</option>
+                {% for b in buildings %}
+                <option value="{{ b.id }}" {% if selected_building_id == b.id|stringformat:"s" %}selected{% endif %}>{{ b.name }}</option>
+                {% endfor %}
+            </select>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>التاريخ والوردية</th>
+                    <th>المقيم / الرقم الجامعي</th>
+                    <th>المبنى والغرفة</th>
+                    <th>الحالة</th>
+                    <th class="text-center">تحديث / تصحيح الحالة المسبب</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in records %}
+                <tr>
+                    <td>
+                        <div class="fw-bold">{{ rec.date|date:"Y/m/d" }}</div>
+                        <div class="small text-muted">{{ rec.shift_name }}</div>
+                    </td>
+                    <td>
+                        <div class="fw-bold">{{ rec.student_name }}</div>
+                        <div class="small text-muted"><code>{{ rec.student_university_id }}</code></div>
+                    </td>
+                    <td>
+                        <div class="small fw-bold">{{ rec.building.name }}</div>
+                        <div class="small text-muted">غرفة ({{ rec.residency.room.room_number }})</div>
+                    </td>
+                    <td>
+                        {% if rec.status == 'PRESENT' %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle-fill"></i> حاضر</span>
+                        {% elif rec.status == 'ABSENT' %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle"><i class="bi bi-x-circle-fill"></i> غائب</span>
+                        {% elif rec.status == 'ON_LEAVE' %}
+                        <span class="badge bg-info-subtle text-info border border-info-subtle"><i class="bi bi-door-open-fill"></i> في إجازة معتمدة</span>
+                        {% else %}
+                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle"><i class="bi bi-clock-fill"></i> تأخر بتصريح</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        <form method="POST" class="d-inline-flex align-items-center gap-1 flex-wrap justify-content-center">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="update_status">
+                            <input type="hidden" name="record_id" value="{{ rec.id }}">
+                            <select name="status" class="form-select form-select-sm" style="width: 135px;">
+                                {% for code, label in status_choices %}
+                                <option value="{{ code }}" {% if rec.status == code %}selected{% endif %}>{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                            <input type="text" name="reason" class="form-control form-control-sm" style="width: 155px;" placeholder="سبب التحديث..." required value="رصد ميداني للمشرف">
+                            <button type="submit" class="btn btn-sm btn-outline-success">
+                                <i class="bi bi-check2"></i> حفظ
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" class="text-center py-5 text-muted">
+                        <i class="bi bi-clipboard-x fs-2 d-block mb-2 opacity-50"></i>
+                        لم يتم توليد كشف تحضير لهذا المبنى اليوم بعد. اختر المبنى أعلاه واضغط «توليد كشف المبنى اليومي».
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

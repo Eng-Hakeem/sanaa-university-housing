@@ -1,0 +1,111 @@
+{% extends 'base/base.html' %}
+
+{% block title %}الإقامات السنوية ومحاضر الاستلام - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-house-check-fill text-success"></i> الإقامات السنوية ومحاضر الاستلام</h4>
+    </div>
+    <a href="{% url 'bed_allocation' %}" class="btn btn-outline-success btn-sm">
+        <i class="bi bi-house-add"></i> تخصيص الأسرة
+    </a>
+</div>
+
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-building-check"></i> سجل الإقامات ({{ residencies.count }})</h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>الطالب</th>
+                    <th>المبنى والغرفة والسرير</th>
+                    <th>محضر الاستلام</th>
+                    <th>الحالة</th>
+                    <th class="text-center">إجراء</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in residencies %}
+                <tr>
+                    <td>
+                        <div class="fw-bold">{{ r.student_name }}</div>
+                        <div class="small text-muted"><code>{{ r.student_university_id }}</code></div>
+                    </td>
+                    <td>
+                        <div class="fw-bold">{{ r.building.name }} — غرفة {{ r.room.room_number }}</div>
+                        <span class="badge bg-success-subtle text-success">سرير {{ r.bed.bed_number }}</span>
+                    </td>
+                    <td class="small">
+                        {% if r.checkin_record %}
+                        <span class="text-success fw-semibold"><i class="bi bi-key-fill"></i> مستلم ({{ r.checkin_record.checked_in_at|date:"Y/m/d" }})</span>
+                        {% else %}
+                        <span class="text-muted">بانتظار الاستلام</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if r.status == 'ACTIVE' %}
+                        <span class="badge bg-success">نشطة</span>
+                        {% elif r.status == 'CLOSED' %}
+                        <span class="badge bg-secondary">مغلقة</span>
+                        {% else %}
+                        <span class="badge bg-warning text-dark">قيد التفعيل</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center text-nowrap">
+                        {% if r.status == 'PENDING_CHECKIN' %}
+                        <button type="button" class="btn btn-sm btn-gold" data-bs-toggle="modal" data-bs-target="#checkinModal{{ r.id }}">
+                            <i class="bi bi-key-fill"></i> تفعيل واستلام
+                        </button>
+                        {% else %}
+                        <a href="{% url 'housing_cards' %}" class="btn btn-sm btn-outline-success">
+                            <i class="bi bi-card-heading"></i> البطاقة
+                        </a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="5" class="text-center text-muted py-4">لا توجد إقامات مسجلة حالياً.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% for r in residencies %}
+{% if r.status == 'PENDING_CHECKIN' %}
+<div class="modal fade" id="checkinModal{{ r.id }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <form method="POST" action="{% url 'bed_allocation' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="checkin">
+                <input type="hidden" name="residency_id" value="{{ r.id }}">
+                <div class="modal-header bg-success text-white">
+                    <h6 class="modal-title fw-bold">محضر استلام الغرفة — {{ r.student_name }}</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-3 small text-muted">{{ r.building.name }} — غرفة {{ r.room.room_number }} — سرير {{ r.bed.bed_number }}</div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="keys_handed_over" id="keys{{ r.id }}" checked required>
+                        <label class="form-check-label small fw-bold" for="keys{{ r.id }}">تم تسليم المفتاح وجرد الأثاث</label>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-bold">ملاحظات حالة الغرفة</label>
+                        <textarea name="room_condition_notes" class="form-control form-control-sm" rows="2" placeholder="سليمة وجاهزة للسكن..."></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university btn-sm">تفعيل الإقامة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+{% endblock %}

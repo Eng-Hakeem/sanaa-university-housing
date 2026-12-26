@@ -1,0 +1,230 @@
+{% extends 'base/base.html' %}
+
+{% block title %}إدارة الإجازات السكنية - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-door-open-fill text-success"></i> إدارة الإجازات السكنية</h4>
+    </div>
+    <button class="btn btn-university btn-sm" data-bs-toggle="modal" data-bs-target="#newLeaveModal">
+        <i class="bi bi-plus-circle"></i> تسجيل إجازة
+    </button>
+</div>
+
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-journal-text"></i> طلبات الإجازات ({{ leaves|length }})</h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>الطالب / الطالبة</th>
+                    <th>الموقع</th>
+                    <th>النوع والوجهة</th>
+                    <th>الفترة</th>
+                    <th>موافقة ولي الأمر</th>
+                    <th>الحالة</th>
+                    <th class="text-center">إجراء</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for lv in leaves %}
+                <tr>
+                    <td>
+                        <div class="fw-bold">
+                            {{ lv.student_name }}
+                            {% if lv.student_gender == 'FEMALE' or lv.branch.branch_type == 'FEMALE' %}
+                            <span class="badge bg-danger-subtle text-danger ms-1">طالبة</span>
+                            {% endif %}
+                        </div>
+                        <div class="small text-muted"><code>{{ lv.student_university_id }}</code></div>
+                    </td>
+                    <td>
+                        <div class="small fw-bold">{{ lv.branch.name }}</div>
+                        <div class="small text-muted">{{ lv.residency.building.name }} — غرفة {{ lv.residency.room.room_number }}</div>
+                    </td>
+                    <td>
+                        <div class="fw-bold small">{% if lv.leave_type_ref %}{{ lv.leave_type_ref.name }}{% else %}{{ lv.leave_type }}{% endif %}</div>
+                        <div class="small text-muted"><i class="bi bi-geo-alt"></i> {{ lv.destination }}</div>
+                    </td>
+                    <td class="text-nowrap">
+                        <div class="small fw-bold">{{ lv.start_date|date:"Y/m/d" }}</div>
+                        <div class="small text-primary fw-bold">← {{ lv.end_date|date:"Y/m/d" }}</div>
+                    </td>
+                    <td>
+                        {% if lv.student_gender == 'FEMALE' or lv.branch.branch_type == 'FEMALE' %}
+                            {% if lv.guardian_verified %}
+                            <span class="badge bg-success-subtle text-success"><i class="bi bi-shield-check"></i> مؤكدة</span>
+                            {% else %}
+                            <span class="badge bg-warning-subtle text-dark border border-warning">مطلوب تأكيد الولي/الوكيل</span>
+                            {% endif %}
+                        {% else %}
+                        <span class="small text-muted">غير مطلوب</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if lv.status == 'APPROVED' or lv.status == 'EXTENDED' %}
+                        <span class="badge bg-success-subtle text-success">{{ lv.get_status_display }}</span>
+                        {% elif lv.status == 'CUT_SHORT' or lv.status == 'COMPLETED' %}
+                        <span class="badge bg-info-subtle text-info">{{ lv.get_status_display }}</span>
+                        {% elif lv.status == 'REJECTED' %}
+                        <span class="badge bg-danger-subtle text-danger" title="{{ lv.reject_reason }}">{{ lv.get_status_display }}</span>
+                        {% else %}
+                        <span class="badge bg-warning-subtle text-dark">{{ lv.get_status_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        {% if lv.status == 'PENDING' %}
+                        <div class="d-flex justify-content-center gap-1 flex-wrap">
+                            {% if lv.student_gender == 'FEMALE' or lv.branch.branch_type == 'FEMALE' %}
+                            <button type="button" class="btn btn-sm btn-success" data-bs-toggle="collapse" data-bs-target="#guardianVerifyLv{{ lv.id }}">
+                                <i class="bi bi-shield-check"></i> تحقق واعتماد
+                            </button>
+                            {% else %}
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="leave_id" value="{{ lv.id }}">
+                                <input type="hidden" name="action" value="approve">
+                                <button type="submit" class="btn btn-sm btn-success">
+                                    <i class="bi bi-check2"></i> اعتماد
+                                </button>
+                            </form>
+                            {% endif %}
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="collapse" data-bs-target="#rejLv{{ lv.id }}">
+                                <i class="bi bi-x"></i> رفض
+                            </button>
+                        </div>
+                        {% if lv.student_gender == 'FEMALE' or lv.branch.branch_type == 'FEMALE' %}
+                        <div class="collapse mt-2 text-start" id="guardianVerifyLv{{ lv.id }}">
+                            <form method="POST" class="p-2 rounded border bg-light">
+                                {% csrf_token %}
+                                <input type="hidden" name="leave_id" value="{{ lv.id }}">
+                                <input type="hidden" name="action" value="approve">
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="guardian_verified" value="1" id="gv{{ lv.id }}" required>
+                                    <label class="form-check-label small fw-bold" for="gv{{ lv.id }}">تم التأكد من موافقة ولي الأمر / الوكيل المعتمد</label>
+                                </div>
+                                <input type="text" name="guardian_verification_note" class="form-control form-control-sm mb-2" placeholder="وسيلة التأكيد (اتصال هاتفي / حضور)...">
+                                <button type="submit" class="btn btn-sm btn-success w-100">تأكيد واعتماد الإجازة</button>
+                            </form>
+                        </div>
+                        {% endif %}
+                        <div class="collapse mt-2" id="rejLv{{ lv.id }}">
+                            <form method="POST" class="d-flex gap-1">
+                                {% csrf_token %}
+                                <input type="hidden" name="leave_id" value="{{ lv.id }}">
+                                <input type="hidden" name="action" value="reject">
+                                <input type="text" name="reject_reason" class="form-control form-control-sm" placeholder="سبب الرفض..." required>
+                                <button type="submit" class="btn btn-sm btn-danger">تأكيد</button>
+                            </form>
+                        </div>
+                        {% elif lv.status == 'APPROVED' or lv.status == 'EXTENDED' %}
+                        <div class="d-flex justify-content-center gap-1 flex-wrap">
+                            <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="collapse" data-bs-target="#extLv{{ lv.id }}">
+                                <i class="bi bi-calendar-plus"></i> تمديد
+                            </button>
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="leave_id" value="{{ lv.id }}">
+                                <input type="hidden" name="action" value="cut">
+                                <input type="hidden" name="new_end_date" value="{{ today|date:'Y-m-d' }}">
+                                <input type="hidden" name="reason" value="عودة مبكرة ومباشرة الطالب في السكن">
+                                <button type="submit" class="btn btn-sm btn-outline-warning text-dark">
+                                    <i class="bi bi-box-arrow-in-left"></i> قطع وعودة
+                                </button>
+                            </form>
+                        </div>
+                        <div class="collapse mt-2" id="extLv{{ lv.id }}">
+                            <form method="POST" class="d-flex gap-1 align-items-center">
+                                {% csrf_token %}
+                                <input type="hidden" name="leave_id" value="{{ lv.id }}">
+                                <input type="hidden" name="action" value="extend">
+                                <input type="date" name="new_end_date" class="form-control form-control-sm" required>
+                                <input type="text" name="reason" class="form-control form-control-sm" placeholder="سبب التمديد" value="تمديد بعذر موثق">
+                                <button type="submit" class="btn btn-sm btn-primary">حفظ</button>
+                            </form>
+                        </div>
+                        {% else %}
+                        {% if lv.approved_by %}
+                        <span class="small text-muted">{{ lv.approved_by.get_full_name|default:lv.approved_by.username }}</span>
+                        {% else %}
+                        <span class="small text-muted">-</span>
+                        {% endif %}
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">لا توجد طلبات إجازات مسجلة حالياً.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- نافذة تسجيل طلب إجازة سكنية -->
+<div class="modal fade" id="newLeaveModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_leave">
+                <div class="modal-header bg-light">
+                    <h6 class="modal-title fw-bold text-success"><i class="bi bi-door-open-fill me-1"></i> تسجيل طلب إجازة سكنية لطالب مقيم</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">الطالب المقيم النشط <span class="text-danger">*</span></label>
+                            <select name="residency_id" class="form-select" required>
+                                <option value="">-- اختر الطالب المقيم --</option>
+                                {% for r in active_residencies %}
+                                <option value="{{ r.id }}">
+                                    {{ r.student_name }} ({{ r.student_university_id }}) — {{ r.building.name }} غرفة ({{ r.room.room_number }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">تصنيف الإجازة القياسي</label>
+                            <select name="leave_type_id" class="form-select">
+                                {% for lt in leave_types %}
+                                <option value="{{ lt.id }}">{{ lt.name }} (حد أقصى: {{ lt.max_days }} يوم)</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">تاريخ المغادرة <span class="text-danger">*</span></label>
+                            <input type="date" name="start_date" class="form-control" value="{{ today|date:'Y-m-d' }}" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">تاريخ العودة <span class="text-danger">*</span></label>
+                            <input type="date" name="end_date" class="form-control" value="{{ today|date:'Y-m-d' }}" required>
+                        </div>
+                        <div class="col-md-7">
+                            <label class="form-label small fw-bold">عنوان الوجهة أثناء الإجازة <span class="text-danger">*</span></label>
+                            <input type="text" name="destination" class="form-control" required placeholder="المحافظة / المديرية / منزل الأسرة">
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold">هاتف الطوارئ أثناء الإجازة</label>
+                            <input type="text" name="emergency_contact_phone" class="form-control" placeholder="77XXXXXXX">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">سبب الإجازة <span class="text-danger">*</span></label>
+                            <textarea name="reason" class="form-control" rows="2" required placeholder="اذكر مبرر الإجازة..."></textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university btn-sm"><i class="bi bi-check2-circle"></i> تسجيل طلب الإجازة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="520" viewBox="0 0 800 520" direction="rtl">
+  <rect width="800" height="520" rx="18" fill="#F8FAFC" stroke="#0D5C3A" stroke-width="6"/>
+  <rect x="24" y="24" width="752" height="84" rx="12" fill="#0D5C3A"/>
+  <text x="400" y="62" text-anchor="middle" fill="#FFFFFF" font-family="Cairo, Tahoma, Arial, sans-serif" font-size="24" font-weight="bold">جامعة صنعاء — نيابة شؤون الطلاب (إدارة السكن الجامعي)</text>
+  <text x="400" y="92" text-anchor="middle" fill="#E5A910" font-family="Cairo, Tahoma, Arial, sans-serif" font-size="15" font-weight="bold">معاينة نموذج وثيقة مرفقة (وضع عرض الواجهات المستقل Frontend Standalone)</text>
+  <rect x="48" y="138" width="704" height="320" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2"/>
+  <text x="400" y="210" text-anchor="middle" fill="#0F172A" font-family="Cairo, Tahoma, Arial, sans-serif" font-size="22" font-weight="bold">نسخة معاينة للوثيقة الرسمية المرفقة بملف الطالب</text>
+  <text x="400" y="255" text-anchor="middle" fill="#475569" font-family="Cairo, Tahoma, Arial, sans-serif" font-size="16">الطالب: عبدالله محمد أحمد الشامي — الرقم الجامعي: 202610001</text>
+  <text x="400" y="295" text-anchor="middle" fill="#0D5C3A" font-family="Cairo, Tahoma, Arial, sans-serif" font-size="16" font-weight="bold">حالة التدقيق: وثيقة واضحة ومعتمدة للمعاينة في واجهة المستخدم</text>
+  <rect x="260" y="340" width="280" height="56" rx="10" fill="#ECFDF5" stroke="#16A34A" stroke-width="2"/>
+  <text x="400" y="375" text-anchor="middle" fill="#15803D" font-family="Cairo, Tahoma, Arial, sans-serif" font-size="17" font-weight="bold">✓ مرفق صالح للمعاينة والتحميل</text>
+</svg>

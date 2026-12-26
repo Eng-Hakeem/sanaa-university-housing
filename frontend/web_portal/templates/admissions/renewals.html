@@ -1,0 +1,198 @@
+{% extends 'base/base.html' %}
+
+{% block title %}تجديد التسكين السنوي للقدامى - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-arrow-repeat text-success"></i> تجديد التسكين للقدامى</h4>
+    </div>
+    <button class="btn btn-university btn-sm" data-bs-toggle="modal" data-bs-target="#newRenewalModal">
+        <i class="bi bi-plus-circle"></i> تسجيل تجديد
+    </button>
+</div>
+
+<!-- حصص مقاعد التجديد السنوي لكل فرع -->
+<div class="row g-3 mb-3">
+    {% for q in branch_quotas %}
+    <div class="col-12 col-md-6">
+        <div class="card-custom p-3 mb-0 h-100">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="kpi-icon-box bg-success-subtle text-success"><i class="bi bi-building-check"></i></div>
+                    <div>
+                        <h6 class="fw-bold mb-0">{{ q.branch.name }}</h6>
+                        <span class="small text-muted">{{ current_year.name|default:"-" }}</span>
+                    </div>
+                </div>
+                {% if q.portal_open %}
+                <span class="badge bg-success-subtle text-success">مفتوح</span>
+                {% else %}
+                <span class="badge bg-secondary-subtle text-secondary">مغلق</span>
+                {% endif %}
+            </div>
+            <div class="row g-2 text-center bg-light rounded-3 p-2 border mt-2">
+                <div class="col-4 border-end">
+                    <div class="text-muted" style="font-size: 11px;">الحصة</div>
+                    <div class="fw-bold">{{ q.renewal_quota }}</div>
+                </div>
+                <div class="col-4 border-end">
+                    <div class="text-muted" style="font-size: 11px;">المسجل</div>
+                    <div class="fw-bold text-primary">{{ q.submitted_count }}</div>
+                </div>
+                <div class="col-4">
+                    <div class="text-muted" style="font-size: 11px;">المتبقي</div>
+                    <div class="fw-bold text-success">{{ q.remaining_quota }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- جدول طلبات التجديد السنوي المسجلة -->
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-journal-check"></i> طلبات التجديد ({{ renewal_apps|length }})</h5>
+        <span class="badge bg-primary-subtle text-primary">مسار مستقل</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>رقم الطلب</th>
+                    <th>الطالب</th>
+                    <th>بيان الدرجات (سار)</th>
+                    <th>الإقامة السابقة</th>
+                    <th>الفحص / الحافظة</th>
+                    <th>الحالة</th>
+                    <th class="text-center">إجراء</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in renewal_apps %}
+                <tr>
+                    <td><code class="fw-bold text-dark">{{ app.application_number }}</code></td>
+                    <td>
+                        <div class="fw-bold">{{ app.student_name }}</div>
+                        <div class="small text-muted"><code>{{ app.student_university_id }}</code> — {{ app.college }}</div>
+                    </td>
+                    <td>
+                        <span class="badge bg-success-subtle text-success">{{ app.transcript_status|default:"ناجح ومنقول" }}</span>
+                        <div class="small text-muted mt-1">المعدل: {{ app.gpa|default:"-" }}%</div>
+                    </td>
+                    <td class="small">
+                        {% if app.renewal_detail and app.renewal_detail.previous_residency %}
+                            {{ app.renewal_detail.previous_residency.building.name }} — غرفة {{ app.renewal_detail.previous_residency.room.room_number }}
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if app.renewal_detail %}
+                            {% if app.renewal_detail.requires_medical_recheck %}
+                            <span class="badge bg-warning-subtle text-warning">إعادة طبي</span>
+                            {% endif %}
+                            {% if app.renewal_detail.requires_security_recheck %}
+                            <span class="badge bg-danger-subtle text-danger">إعادة أمني</span>
+                            {% endif %}
+                            {% if not app.renewal_detail.requires_medical_recheck and not app.renewal_detail.requires_security_recheck %}
+                            <span class="badge bg-info-subtle text-info">حافظة تجديد (سار)</span>
+                            {% endif %}
+                        {% else %}
+                            <span class="badge bg-info-subtle text-info">حافظة تجديد (سار)</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if app.status == 'FINAL_APPROVED' or app.status == 'BED_ALLOCATED' %}
+                        <span class="badge bg-success-subtle text-success">{{ app.get_status_display }}</span>
+                        {% elif app.status == 'REJECTED' or app.status == 'INELIGIBLE' %}
+                        <span class="badge bg-danger-subtle text-danger">{{ app.get_status_display }}</span>
+                        {% else %}
+                        <span class="badge bg-warning-subtle text-dark">{{ app.get_status_display }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        <a href="{% url 'application_detail' app.id %}" class="btn btn-sm btn-outline-success">ملف</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center py-4 text-muted">لا توجد طلبات تجديد مسجلة حالياً.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- نافذة تسجيل طلب تجديد سنوي لطالب مقيم في عام سابق -->
+<div class="modal fade" id="newRenewalModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <form method="POST">
+                {% csrf_token %}
+                <div class="modal-header bg-light">
+                    <h6 class="modal-title fw-bold text-success"><i class="bi bi-arrow-repeat me-1"></i> تسجيل طلب تجديد سكن سنوي للعام ({{ current_year.name|default:"-" }})</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    {% if eligible_residencies %}
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">اختر سجل إقامة الطالب من العام السكني السابق <span class="text-danger">*</span></label>
+                        <select name="previous_residency_id" class="form-select" required>
+                            <option value="">-- اختر الطالب المقيم السابق --</option>
+                            {% for item in eligible_residencies %}
+                            {% with r=item.residency %}
+                            <option value="{{ r.id }}" {% if item.has_unsettled_fines %}disabled{% endif %}>
+                                {{ r.student_name }} ({{ r.student_university_id }}) — {{ r.branch.name }} / {{ r.building.name }} غرفة {{ r.room.room_number }} [{{ r.academic_year.name }}]
+                                {% if item.has_unsettled_fines %} ⚠ غرامات غير مسواة{% endif %}
+                            </option>
+                            {% endwith %}
+                            {% endfor %}
+                        </select>
+                        <div class="form-text">الطلاب الذين عليهم غرامات غير مسواة يظهرون معطلين تلقائياً لحين التسوية الإدارية.</div>
+                    </div>
+
+                    <div class="p-3 rounded-3 border bg-light mb-3">
+                        <div class="fw-bold small text-dark mb-2"><i class="bi bi-shield-exclamation text-warning me-1"></i> استثناءات إعادة الفحص الطبي أو الأمني:</div>
+                        <div class="small text-muted mb-3">الأصل في التجديد السنوي عدم تكرار الفحص الطبي أو الأمني وتوجه الطلب مباشرة لمرحلة حافظة سار، إلا في حال وجود مبرر صحي أو أمني موثق:</div>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="requires_medical_recheck" id="chkMedRecheck" onchange="document.getElementById('medReasonBox').classList.toggle('d-none', !this.checked)">
+                                    <label class="form-check-label small fw-bold" for="chkMedRecheck">طلب إعادة الفحص الطبي بالمستشفى</label>
+                                </div>
+                                <div id="medReasonBox" class="d-none">
+                                    <input type="text" name="medical_recheck_reason" class="form-control form-control-sm" placeholder="اذكر المبرر الصحي لإعادة الفحص...">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" name="requires_security_recheck" id="chkSecRecheck" onchange="document.getElementById('secReasonBox').classList.toggle('d-none', !this.checked)">
+                                    <label class="form-check-label small fw-bold" for="chkSecRecheck">طلب إعادة المراجعة الأمنية</label>
+                                </div>
+                                <div id="secReasonBox" class="d-none">
+                                    <input type="text" name="security_recheck_reason" class="form-control form-control-sm" placeholder="اذكر المبرر لإعادة المراجعة الأمنية...">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-light border text-center text-muted mb-0">
+                        لا توجد إقامات سابقة مؤهلة للتجديد في العام الحالي.
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إغلاق</button>
+                    {% if eligible_residencies %}
+                    <button type="submit" class="btn btn-university btn-sm"><i class="bi bi-check2-circle"></i> اعتماد وإرسال طلب التجديد</button>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,87 @@
+{% extends 'base/base.html' %}
+
+{% block title %}تجديد التسكين السنوي - بوابة الطالب{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <h4 class="page-title"><i class="bi bi-arrow-repeat text-success"></i> تجديد التسكين السنوي</h4>
+    <span class="badge bg-light text-dark border px-3 py-2">{{ p.student.branch_name }}</span>
+</div>
+
+{% if p.application %}
+<div class="card-custom p-4 p-sm-5 text-center">
+    <i class="bi bi-check2-circle text-success fs-1 d-block mb-2"></i>
+    <h5 class="fw-bold mb-2">تم تسجيل طلبك للعام الحالي ({{ p.application.application_number }})</h5>
+    <div class="d-flex justify-content-center gap-2 flex-wrap mt-3">
+        <a href="{% url 'student_portal_dashboard' %}" class="btn btn-university btn-sm">متابعة الطلب</a>
+        {% if p.journey.show_vouchers %}
+        <a href="{% url 'student_vouchers' %}" class="btn btn-gold btn-sm">حافظة التجديد</a>
+        {% endif %}
+    </div>
+</div>
+{% elif not p.journey.renewal_window_open %}
+<div class="card-custom p-4 p-sm-5 text-center">
+    <i class="bi bi-calendar-x text-secondary fs-1 d-block mb-2"></i>
+    <h5 class="fw-bold mb-2">نافذة التجديد السنوي مغلقة حالياً</h5>
+    <p class="text-muted small mb-0">يُفتح التجديد السنوي للطلاب المسكنين سابقاً وفق التقويم المعلن من إدارة الإسكان.</p>
+</div>
+{% else %}
+
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        <div class="card-custom">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-mortarboard text-success"></i> التحقق من بيان الدرجات والأهلية (سار)</h5>
+                <span class="badge bg-info-subtle text-info border">بيانات سار</span>
+            </div>
+            <div class="p-3 p-sm-4">
+                <div class="row g-2 mb-4 small">
+                    <div class="col-6 col-md-4">
+                        <div class="p-2 bg-light border rounded-3 text-center">
+                            <span class="text-muted d-block">بيان الدرجات</span>
+                            <strong class="text-success">{{ p.student.transcript_status|default:"ناجح ومنقول" }}</strong>
+                        </div>
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <div class="p-2 bg-light border rounded-3 text-center">
+                            <span class="text-muted d-block">المعدل التراكمي</span>
+                            <strong class="text-primary">{{ p.student.gpa|default:"-" }}%</strong>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-4">
+                        <div class="p-2 bg-light border rounded-3 text-center">
+                            <span class="text-muted d-block">حالة القيد</span>
+                            <strong class="text-success">{{ p.student.enrollment_status|default:"منتظم" }}</strong>
+                        </div>
+                    </div>
+                </div>
+
+                {% if p.previous_residency %}
+                <div class="p-3 bg-light border rounded-3 mb-3 small">
+                    <div class="fw-bold text-success mb-1">الإقامة السابقة ({{ p.previous_residency.academic_year }})</div>
+                    <div>{{ p.previous_residency.building_name }} — غرفة {{ p.previous_residency.room_number }} • سرير {{ p.previous_residency.bed_number }}</div>
+                </div>
+
+                <form method="POST" action="{% url 'student_portal_apply' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="submit_renewal">
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="prefer_same_room" id="prefSameRoom" checked>
+                        <label class="form-check-label small fw-bold" for="prefSameRoom">تفضيل البقاء في نفس الغرفة عند توفرها</label>
+                    </div>
+                    <button type="submit" class="btn btn-university w-100 py-2">
+                        <i class="bi bi-wallet2"></i> تقديم التجديد وإصدار حافظة التجديد (سار)
+                    </button>
+                </form>
+                {% else %}
+                <div class="text-center text-muted py-4 small">
+                    <i class="bi bi-calendar-x fs-2 d-block mb-2 opacity-50"></i>
+                    التجديد السنوي متاح حصراً للطلاب المسكنين في عام سكني سابق.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

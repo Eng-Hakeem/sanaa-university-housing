@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>المناقلة وتغيير الغرف والأسرة - جامعة صنعاء</title>
+
+    <!-- Bootstrap 5 RTL, Icons & Cairo Font (100% Local Offline Vendor Assets) -->
+    <link rel="stylesheet" href="../static/vendor/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="../static/vendor/icons/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="../static/vendor/css/cairo.css">
+
+    <style>
+        :root {
+            --primary-green: #0D5C3A;
+            --primary-green-dark: #063822;
+            --primary-green-light: #1E8252;
+            --accent-gold: #E5A910;
+            --accent-gold-dark: #B88200;
+            --accent-gold-light: #FDE68A;
+            --crimson: #C62828;
+            --sidebar-width: 276px;
+            --bg-light: #F4F7FA;
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--bg-light);
+            color: #0F172A;
+            margin: 0;
+            padding: 0;
+            font-size: 14px;
+            overflow-x: hidden;
+        }
+
+        /* Sidebar Styling */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: linear-gradient(180deg, var(--primary-green-dark) 0%, var(--primary-green) 100%);
+            height: 100vh;
+            height: 100dvh;
+            max-height: 100vh;
+            max-height: 100dvh;
+            position: fixed;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            color: #fff;
+            z-index: 1045;
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+            box-shadow: -4px 0 24px rgba(6, 56, 34, 0.16);
+            scrollbar-width: thin;
+            scrollbar-color: rgba(229,169,16,0.5) transparent;
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .sidebar::-webkit-scrollbar {
+            width: 5px;
+        }
+        .sidebar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .sidebar::-webkit-scrollbar-thumb {
+            background: rgba(229,169,16,0.45);
+            border-radius: 4px;
+        }
+        .sidebar::-webkit-scrollbar-thumb:hover {
+            background: var(--accent-gold);
+        }
+
+        .sidebar-brand {
+            padding: 18px 16px;
+            background-color: rgba(0,0,0,0.22);
+            border-bottom: 1px solid rgba(229,169,16,0.28);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .sidebar-brand img {
+            width: 52px;
+            height: 52px;
+            object-fit: contain;
+            background-color: #fff;
+            border-radius: 50%;
+            padding: 4px;
+            border: 2px solid var(--accent-gold);
+            flex-shrink: 0;
+            box-shadow: 0 0 12px rgba(229,169,16,0.35);
+        }
+
+        .sidebar-menu {
+            padding: 8px 0 64px;
+        }
+
+        .menu-header {
+            font-size: 11px;
+            font-weight: 800;
+            color: var(--accent-gold-light);
+            padding: 14px 20px 5px;
+            letter-spacing: 0.3px;
+            opacity: 0.92;
+        }
+
+        .sidebar-link {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            padding: 8.5px 14px;
+            margin: 2px 10px;
+            border-radius: 9px;
+            color: rgba(255,255,255,0.88);
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.18s ease;
+            border-right: 3px solid transparent;
+        }
+
+        .sidebar-link i {
+            font-size: 15.5px;
+            width: 22px;
+            height: 22px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            color: var(--accent-gold);
+            line-height: 1;
+        }
+
+        .sidebar-link:hover, .sidebar-link.active {
+            color: #fff;
+            background-color: rgba(255,255,255,0.14);
+            border-right-color: var(--accent-gold);
+        }
+
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.45);
+            z-index: 1040;
+        }
+
+        /* Main Content Styling */
+        .main-wrapper {
+            margin-right: var(--sidebar-width);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            transition: margin-right 0.25s ease;
+        }
+
+        .top-navbar {
+            background-color: #fff;
+            border-bottom: 1px solid #E2E8F0;
+            padding: 10px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            position: sticky;
+            top: 0;
+            z-index: 1020;
+            box-shadow: 0 2px 8px rgba(15,23,42,0.035);
+        }
+
+        .content-body {
+            padding: 24px 26px;
+            flex-grow: 1;
+        }
+
+        /* Unified Page Header Hierarchy */
+        .page-header-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .page-title {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: #0F172A;
+            margin: 0 0 3px 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .page-title i {
+            font-size: 1.25rem;
+            line-height: 1;
+        }
+
+        .page-subtitle {
+            font-size: 0.82rem;
+            color: #64748B;
+            margin: 0;
+        }
+
+        /* Unified KPI Icon Box (Consistent 46x46 circle/rounded box across all pages) */
+        .kpi-icon-box {
+            width: 46px;
+            height: 46px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.28rem;
+            flex-shrink: 0;
+            line-height: 1;
+        }
+
+        .rounded-circle.fs-2,
+        .rounded-circle.fs-3,
+        .rounded-circle.fs-4,
+        .rounded-3.fs-3,
+        .rounded-3.fs-4 {
+            width: 48px;
+            height: 48px;
+            padding: 0 !important;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem !important;
+            flex-shrink: 0;
+            line-height: 1;
+        }
+
+        /* Enterprise Cards */
+        .card-custom {
+            background: #fff;
+            border-radius: 14px;
+            border: 1px solid #E2E8F0;
+            box-shadow: 0 2px 8px rgba(15,23,42,0.03);
+            margin-bottom: 20px;
+            overflow: hidden;
+            transition: box-shadow 0.2s ease;
+        }
+
+        .card-custom:hover {
+            box-shadow: 0 5px 16px rgba(15,23,42,0.055);
+        }
+
+        .card-header-custom {
+            padding: 14px 20px;
+            background-color: #fff;
+            border-bottom: 1px solid #E2E8F0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .card-header-custom h5,
+        .card-header-custom h6 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 800;
+            color: var(--primary-green);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* Uniform Icon, Badge, Button & Table Alignment (RTL Polish) */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: 700;
+            font-size: 0.75rem;
+            padding: 0.42em 0.72em;
+            border-radius: 7px;
+            line-height: 1.25;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            border-radius: 9px;
+            font-weight: 700;
+            font-size: 0.84rem;
+        }
+
+        .btn-sm {
+            font-size: 0.78rem;
+            padding: 0.34rem 0.72rem;
+            border-radius: 8px;
+        }
+
+        .btn i, .badge i {
+            font-size: 0.95em;
+            line-height: 1;
+        }
+
+        .table {
+            margin-bottom: 0;
+            font-size: 13.2px;
+        }
+
+        .table thead th {
+            font-size: 12px;
+            font-weight: 800;
+            color: #334155;
+            background-color: #F8FAFC;
+            border-bottom: 2px solid #E2E8F0;
+            padding: 11px 14px;
+            white-space: nowrap;
+        }
+
+        .table tbody td {
+            padding: 11px 14px;
+            vertical-align: middle;
+            border-color: #F1F5F9;
+        }
+
+        .form-control, .form-select {
+            border-radius: 9px;
+            border-color: #CBD5E1;
+            font-size: 13.5px;
+        }
+
+        .form-select {
+            appearance: none;
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            background-position: left 0.7rem center;
+            padding-left: 2.1rem;
+            padding-right: 0.75rem;
+        }
+
+        .form-control:focus, .form-select:focus {
+            border-color: var(--primary-green);
+            box-shadow: 0 0 0 3px rgba(13,92,58,0.13);
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 18px;
+        }
+
+        .modal-header .btn-close {
+            margin: 0 !important;
+        }
+
+        .badge-custom {
+            padding: 5px 11px;
+            border-radius: 20px;
+            font-size: 11.5px;
+            font-weight: 700;
+        }
+
+        .btn-university {
+            background-color: var(--primary-green);
+            color: #fff;
+            font-weight: 700;
+            border-radius: 9px;
+            padding: 7px 15px;
+            border: none;
+            transition: all 0.2s;
+        }
+
+        .btn-university:hover {
+            background-color: var(--primary-green-dark);
+            color: #fff;
+        }
+
+        .btn-gold {
+            background-color: var(--accent-gold);
+            color: #0F172A;
+            font-weight: 700;
+            border-radius: 9px;
+            padding: 7px 15px;
+            border: none;
+        }
+
+        .btn-gold:hover {
+            background-color: var(--accent-gold-dark);
+            color: #fff;
+        }
+
+        .notif-bell-btn {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            border: 1px solid #E2E8F0;
+            background: #F8FAFC;
+            color: #334155;
+            position: relative;
+            padding: 0;
+        }
+        .notif-bell-btn:hover {
+            background: #ECFDF5;
+            color: var(--primary-green);
+            border-color: #A7F3D0;
+        }
+        .notif-count-dot {
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            min-width: 19px;
+            height: 19px;
+            padding: 0 4px;
+            border-radius: 99px;
+            background: #DC2626;
+            color: #fff;
+            font-size: 10.5px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #fff;
+        }
+
+        /* Responsive System Across All Devices (Mobile, Tablet, Laptop, Wide Desktop) */
+        html[data-font-scale="sm"] body { font-size: 13px; }
+        html[data-font-scale="lg"] body { font-size: 15.5px; }
+
+        /* Rule 1 & 2: Consistent Keyboard Accessibility & Skip Link */
+        .skip-to-content {
+            position: fixed;
+            top: -100px;
+            right: 16px;
+            z-index: 2000;
+            background: var(--primary-green-dark);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 0 0 10px 10px;
+            font-weight: 800;
+            text-decoration: none;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+            transition: top 0.2s ease;
+        }
+        .skip-to-content:focus {
+            top: 0;
+            color: var(--accent-gold-light);
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--accent-gold) !important;
+            outline-offset: 2px;
+        }
+
+        /* Rule 1 & 8: Unified Orientation Breadcrumb & Context Bar */
+        .hci-context-strip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 7px 14px;
+            margin-bottom: 16px;
+            background: #ffffff;
+            border: 1px solid #E2E8F0;
+            border-right: 4px solid var(--primary-green);
+            border-radius: 10px;
+            font-size: 12px;
+            color: #475569;
+        }
+
+        .hci-breadcrumb {
+            display: inline-flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 0;
+        }
+
+        .hci-breadcrumb a {
+            color: var(--primary-green);
+            text-decoration: none;
+            font-weight: 700;
+        }
+
+        .hci-breadcrumb a:hover {
+            text-decoration: underline;
+        }
+
+        /* Rule 3 & 8: One-click copyable reference codes */
+        .hci-copy-chip {
+            cursor: pointer;
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 1px 7px;
+            border-radius: 6px;
+            background: #F1F5F9;
+            border: 1px solid #CBD5E1;
+            transition: all 0.15s ease;
+        }
+        .hci-copy-chip:hover {
+            background: #ECFDF5;
+            border-color: #6EE7B7;
+            color: var(--primary-green-dark);
+        }
+
+        /* Rule 2: Font Scale Switcher */
+        .font-scale-group .btn {
+            padding: 2px 7px;
+            font-size: 11px;
+            border-radius: 6px;
+            line-height: 1.3;
+        }
+        .font-scale-group .btn.active {
+            background-color: var(--primary-green);
+            color: #fff;
+            border-color: var(--primary-green);
+        }
+
+        kbd.hci-kbd {
+            background: #F1F5F9;
+            color: #0F172A;
+            border: 1px solid #CBD5E1;
+            border-bottom-width: 2px;
+            border-radius: 5px;
+            padding: 1px 6px;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        img, svg, canvas, video {
+            max-width: 100%;
+        }
+
+        .table-responsive {
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: thin;
+        }
+
+        .notif-dropdown-menu {
+            width: min(320px, calc(100vw - 24px));
+            max-width: calc(100vw - 24px);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        /* Mobile Bottom Quick Navigation for Student Portal */
+        .student-mobile-nav {
+            display: none;
+        }
+
+        @media (min-width: 1600px) {
+            .content-body {
+                max-width: 1680px;
+                width: 100%;
+                margin-inline: auto;
+            }
+        }
+
+        /* Tablet & Mobile Offcanvas Drawer (< 992px) */
+        @media (max-width: 991.98px) {
+            .sidebar {
+                width: min(var(--sidebar-width), 85vw);
+                transform: translateX(100%);
+            }
+            .sidebar.show {
+                transform: translateX(0);
+            }
+            .sidebar-backdrop.show {
+                display: block;
+            }
+            .main-wrapper {
+                margin-right: 0;
+            }
+            .content-body {
+                padding: 16px;
+            }
+            body.has-student-bottom-nav .content-body {
+                padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+            }
+            .top-navbar {
+                padding: 10px 14px;
+                gap: 8px;
+            }
+            .student-mobile-nav {
+                display: flex;
+                position: fixed;
+                bottom: 0;
+                right: 0;
+                left: 0;
+                z-index: 1030;
+                background: #ffffff;
+                border-top: 1px solid #E2E8F0;
+                box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+                padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+                justify-content: space-around;
+                align-items: center;
+            }
+            .student-mobile-nav a {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 2px;
+                text-decoration: none;
+                color: #64748B;
+                font-size: 10.5px;
+                font-weight: 700;
+                padding: 4px 2px;
+                border-radius: 10px;
+                position: relative;
+                transition: all 0.18s ease;
+            }
+            .student-mobile-nav a i {
+                font-size: 1.18rem;
+                line-height: 1.1;
+            }
+            .student-mobile-nav a.active {
+                color: var(--primary-green);
+                background: rgba(13, 92, 58, 0.08);
+            }
+        }
+
+        /* Smartphones & Narrow Viewports (< 768px) */
+        @media (max-width: 767.98px) {
+            main.content-body > .d-flex.justify-content-between {
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            .page-header-bar {
+                align-items: flex-start;
+                gap: 10px;
+            }
+            .page-header-bar > .d-flex {
+                width: 100%;
+                flex-wrap: wrap;
+            }
+            .page-title {
+                font-size: 1.06rem;
+                line-height: 1.4;
+            }
+            .page-subtitle {
+                font-size: 0.78rem;
+                line-height: 1.5;
+            }
+            .card-header-custom {
+                padding: 12px 14px;
+            }
+            .card-header-custom h5,
+            .card-header-custom h6 {
+                font-size: 13.8px;
+            }
+            .table thead th,
+            .table tbody td {
+                padding: 9px 10px;
+                font-size: 12.5px;
+            }
+            .modal-dialog {
+                margin: 0.5rem;
+            }
+            .modal-body {
+                padding: 14px;
+            }
+            .modal-footer {
+                flex-wrap: wrap;
+                gap: 6px;
+            }
+        }
+
+        /* Small Smartphones (< 576px) */
+        @media (max-width: 575.98px) {
+            .content-body {
+                padding: 12px;
+            }
+            .card-custom {
+                border-radius: 12px;
+                margin-bottom: 14px;
+            }
+            .card-custom > .p-4 {
+                padding: 1rem !important;
+            }
+            .card-custom > .p-5 {
+                padding: 1.25rem !important;
+            }
+            .top-year-badge {
+                font-size: 11px !important;
+                padding: 0.38em 0.65em !important;
+                max-width: 195px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .page-header-bar > .d-flex > .btn {
+                flex: 1 1 auto;
+            }
+            /* Prevent iOS Safari zoom on input focus & ensure comfortable touch targets */
+            input.form-control,
+            select.form-select,
+            textarea.form-control {
+                font-size: 16px;
+            }
+            input.form-control-sm,
+            select.form-select-sm {
+                font-size: 14px;
+                min-height: 36px;
+            }
+        }
+
+        @media print {
+            .sidebar, .top-navbar, .sidebar-backdrop, .student-mobile-nav, .mobile-search-drawer, .no-print {
+                display: none !important;
+            }
+            .main-wrapper {
+                margin-right: 0 !important;
+            }
+            .content-body {
+                padding: 0 !important;
+                max-width: none !important;
+            }
+        }
+    </style>
+    
+</head>
+<body class="">
+    <a href="#mainContentArea" class="skip-to-content no-print">تخطي إلى المحتوى الرئيسي</a>
+
+    <div class="sidebar-backdrop" id="sidebarBackdrop" onclick="toggleMobileSidebar(false)"></div>
+
+    <!-- Sidebar -->
+    <aside class="sidebar" id="appSidebar" aria-label="القائمة الجانبية">
+        <div class="sidebar-brand">
+            <img src="../static/images/sanaa_university_logo.png" alt="شعار جامعة صنعاء">
+            <div class="text-start flex-grow-1 min-w-0">
+                <div class="fw-bold text-white text-truncate" style="font-size: 14.5px; line-height: 1.3;">جامعة صنعاء</div>
+                <div class="text-warning fw-bold text-truncate" style="font-size: 11px;">إدارة السكن الجامعي</div>
+            </div>
+            <button type="button" class="btn btn-sm text-white d-lg-none p-1 opacity-75" onclick="toggleMobileSidebar(false)" aria-label="إغلاق القائمة">
+                <i class="bi bi-x-lg fs-6"></i>
+            </button>
+        </div>
+
+        <nav class="sidebar-menu">
+            
+
+            
+            <div class="menu-header">الرئيسية والرقابة</div>
+            
+            <a href="dashboard.html" class="sidebar-link ">
+                <i class="bi bi-speedometer2"></i> لوحة التحكم العامة
+            </a>
+            
+            
+            <a href="notifications.html" class="sidebar-link ">
+                <i class="bi bi-bell"></i>
+                <span class="flex-grow-1">مركز الإشعارات والمُهل</span>
+                
+                <span class="badge bg-warning text-dark py-1 px-2" style="font-size: 10px;">6</span>
+                
+            </a>
+            
+            
+            <a href="student_password_requests.html" class="sidebar-link ">
+                <i class="bi bi-key-fill"></i>
+                <span class="flex-grow-1">طلبات كلمات مرور الطلاب</span>
+                
+                <span class="badge bg-danger py-1 px-2" style="font-size: 10px;">1</span>
+                
+            </a>
+            
+            
+            <a href="audit_log.html" class="sidebar-link ">
+                <i class="bi bi-shield-check"></i> سجل التدقيق الرقابي
+            </a>
+            
+            
+            <a href="reports.html" class="sidebar-link ">
+                <i class="bi bi-file-earmark-bar-graph"></i> التقارير الإحصائية الرسمية
+            </a>
+            
+            
+
+            
+            <div class="menu-header">شؤون الطلاب والحوكمة</div>
+            
+            <a href="appeals_portal.html" class="sidebar-link ">
+                <i class="bi bi-patch-question"></i> تظلمات شؤون الطلاب
+            </a>
+            
+            
+            <a href="announcements.html" class="sidebar-link ">
+                <i class="bi bi-megaphone"></i> الإعلانات والتعميمات
+            </a>
+            
+            
+            <a href="branches_eligibility.html" class="sidebar-link ">
+                <i class="bi bi-diagram-3"></i> الفروع وشروط الأهلية
+            </a>
+            
+            
+            <a href="academic_years.html" class="sidebar-link ">
+                <i class="bi bi-calendar3"></i> الأعوام السكنية والحصص
+            </a>
+            
+            
+            <a href="application_periods.html" class="sidebar-link ">
+                <i class="bi bi-calendar-range"></i> فترات ونوافذ التقديم
+            </a>
+            
+            
+            <a href="admission_policies.html" class="sidebar-link ">
+                <i class="bi bi-sliders"></i> سياسات القبول والأوزان
+            </a>
+            
+            
+            <a href="facilities.html" class="sidebar-link ">
+                <i class="bi bi-buildings"></i> المباني والغرف والأسرة
+            </a>
+            
+            
+
+            
+            <div class="menu-header">القبول والتسجيل</div>
+            
+            <a href="create_application.html" class="sidebar-link ">
+                <i class="bi bi-person-plus"></i> تقديم حضوري جديد
+            </a>
+            
+            
+            <a href="applications_list.html" class="sidebar-link ">
+                <i class="bi bi-person-lines-fill"></i> طلبات التسكين والتدقيق
+            </a>
+            
+            
+            <a href="renewals.html" class="sidebar-link ">
+                <i class="bi bi-arrow-repeat"></i> تجديد التسكين السنوي
+            </a>
+            
+            
+            <a href="merit_ranking.html" class="sidebar-link ">
+                <i class="bi bi-calculator"></i> محرك المفاضلة الآلية
+            </a>
+            <a href="waitlist.html" class="sidebar-link ">
+                <i class="bi bi-clock-history"></i> قوائم الانتظار والإزاحة
+            </a>
+            
+            
+
+            
+            <div class="menu-header">التسكين ونظم المعلومات</div>
+            
+            <a href="bed_allocation.html" class="sidebar-link ">
+                <i class="bi bi-house-add"></i> تخصيص الأسرة والاستلام
+            </a>
+            
+            
+            <a href="guest_hosting.html" class="sidebar-link ">
+                <i class="bi bi-people"></i> استضافة طرف ثالث بالغرف
+            </a>
+            
+            
+            <a href="room_transfers.html" class="sidebar-link active">
+                <i class="bi bi-arrow-left-right"></i> المناقلة وتغيير الغرف
+            </a>
+            
+            
+            <a href="housing_cards.html" class="sidebar-link ">
+                <i class="bi bi-card-heading"></i> بطاقات السكن الورقية
+            </a>
+            
+            
+            <a href="document_generator.html" class="sidebar-link ">
+                <i class="bi bi-printer"></i> الوثائق والسندات الرسمية
+            </a>
+            
+            
+
+            
+            <div class="menu-header">التكاملات الجامعية الخارجية</div>
+            
+            
+            
+            <a href="saar_monitor.html" class="sidebar-link ">
+                <i class="bi bi-wallet2"></i> نظام سار (الحوافظ والسداد)
+            </a>
+            
+            
+
+            
+            <div class="menu-header">التشغيل اليومي والميداني</div>
+            
+            <a href="attendance.html" class="sidebar-link ">
+                <i class="bi bi-clipboard-check"></i> الحضور والغياب اليومي
+            </a>
+            
+            
+            <a href="leaves_management.html" class="sidebar-link ">
+                <i class="bi bi-door-open"></i> إدارة الإجازات السكنية
+            </a>
+            
+            
+            <a href="late_permits.html" class="sidebar-link ">
+                <i class="bi bi-pass"></i> تصاريح الدخول المتأخر
+            </a>
+            
+            
+            <a href="eviction_clearances.html" class="sidebar-link ">
+                <i class="bi bi-clipboard2-check"></i> إخلاء الطرف واستلام العهد
+            </a>
+            
+            
+            <a href="guardian_contacts.html" class="sidebar-link ">
+                <i class="bi bi-telephone-outbound"></i> تواصل أولياء الأمور
+            </a>
+            
+            
+            <a href="violations_fines.html" class="sidebar-link ">
+                <i class="bi bi-exclamation-octagon"></i> العهد والغرامات الإدارية
+            </a>
+            
+            
+
+            
+            <div class="menu-header">إدارة النظام والبيانات</div>
+            
+            <a href="users_list.html" class="sidebar-link ">
+                <i class="bi bi-people-fill"></i> المستخدمون والصلاحيات
+            </a>
+            
+            
+            <a href="data_import.html" class="sidebar-link ">
+                <i class="bi bi-file-earmark-spreadsheet"></i> استيراد البيانات (Excel)
+            </a>
+            
+            
+        </nav>
+    </aside>
+
+    <!-- Main Content Wrapper -->
+    <div class="main-wrapper">
+        <!-- Top Navbar -->
+        <header class="top-navbar">
+            <div class="d-flex align-items-center gap-2 min-w-0">
+                <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none flex-shrink-0" onclick="toggleMobileSidebar(true)" aria-label="القائمة الجانبية">
+                    <i class="bi bi-list fs-5"></i>
+                </button>
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 fw-bold top-year-badge">
+                    <i class="bi bi-calendar-event"></i> <span class="d-none d-sm-inline">العام المفتوح: </span>2027/2028م
+                </span>
+                <span class="text-muted d-none d-xl-inline text-truncate" style="font-size: 12.5px;">
+                    منظومة إدارة السكن الجامعي والتكاملات الأكاديمية والمالية
+                </span>
+            </div>
+
+            <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                
+                <form action="/search/" method="GET" class="d-none d-md-flex" style="width: clamp(200px, 22vw, 280px);">
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="q" id="globalSearchInput" class="form-control" placeholder="بحث بالرقم الجامعي / الاسم... ( / )" value="">
+                        <button class="btn btn-outline-success" type="submit" aria-label="بحث"><i class="bi bi-search"></i></button>
+                    </div>
+                </form>
+                <button class="btn notif-bell-btn d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#mobileGlobalSearch" aria-expanded="false" aria-label="بحث">
+                    <i class="bi bi-search"></i>
+                </button>
+                
+
+                <!-- القاعدة 2 و7: التحكم بحجم الخط ودليل الاختصارات السريعة -->
+                <div class="btn-group font-scale-group d-none d-sm-inline-flex no-print" role="group" aria-label="حجم الخط">
+                    <button type="button" class="btn btn-outline-secondary" data-scale="sm" onclick="setHciFontScale('sm')" title="تصغير النص">A-</button>
+                    <button type="button" class="btn btn-outline-secondary active" data-scale="md" onclick="setHciFontScale('md')" title="الحجم الافتراضي">A</button>
+                    <button type="button" class="btn btn-outline-secondary" data-scale="lg" onclick="setHciFontScale('lg')" title="تكبير النص لسهولة القراءة">A+</button>
+                </div>
+                <button class="btn notif-bell-btn no-print" type="button" data-bs-toggle="modal" data-bs-target="#hciShortcutsModal" title="اختصارات لوحة المفاتيح وقابلية الاستخدام ( ? )" aria-label="اختصارات لوحة المفاتيح">
+                    <i class="bi bi-keyboard"></i>
+                </button>
+
+                
+                <!-- جرس الإشعارات والتنبيهات -->
+                <div class="dropdown">
+                    <button class="btn notif-bell-btn" type="button" data-bs-toggle="dropdown" aria-label="الإشعارات">
+                        <i class="bi bi-bell-fill"></i>
+                        
+                        <span class="notif-count-dot">6</span>
+                        
+                    </button>
+                    <div class="dropdown-menu dropdown-menu-end shadow border-0 p-0 notif-dropdown-menu">
+                        <div class="p-3 bg-light border-bottom d-flex justify-content-between align-items-center flex-wrap gap-1">
+                            <span class="fw-bold small text-dark"><i class="bi bi-bell-fill text-warning me-1"></i> أحدث الإشعارات</span>
+                            
+                            <span class="badge bg-danger">6 جديد</span>
+                            
+                        </div>
+                        <div style="max-height: 280px; overflow-y: auto;">
+                            
+                            <a href="notifications.html" class="dropdown-item py-2 px-3 border-bottom text-wrap ">
+                                <div class="fw-bold small text-dark">طلب استعادة كلمة مرور (SU-PWD-14F56D)</div>
+                                <div class="text-muted" style="font-size: 11.5px;">تقدم المستخدم (202610001) بطلب إعادة تعيين كلمة المرور — هاتف ال…</div>
+                                <div class="text-muted mt-1" style="font-size: 10.5px;">2026/12/16 17:07</div>
+                            </a>
+                            
+                            <a href="notifications.html" class="dropdown-item py-2 px-3 border-bottom text-wrap ">
+                                <div class="fw-bold small text-dark">طلب استعادة كلمة مرور (SU-PWD-E794DF)</div>
+                                <div class="text-muted" style="font-size: 11.5px;">طلب إعادة تعيين كلمة مرور للرقم الجامعي (202610001) — هاتف التوا…</div>
+                                <div class="text-muted mt-1" style="font-size: 10.5px;">2026/12/15 09:26</div>
+                            </a>
+                            
+                            <a href="notifications.html" class="dropdown-item py-2 px-3 border-bottom text-wrap bg-warning bg-opacity-10">
+                                <div class="fw-bold small text-dark">تم استلام بلاغ فقدان/تلف البطاقة (CARD-1-00001)</div>
+                                <div class="text-muted" style="font-size: 11.5px;">تم تحويل بلاغك لوحدة نظم المعلومات لإصدار بطاقة ورقية بديلة.</div>
+                                <div class="text-muted mt-1" style="font-size: 10.5px;">2026/12/13 21:30</div>
+                            </a>
+                            
+                            <a href="notifications.html" class="dropdown-item py-2 px-3 border-bottom text-wrap bg-warning bg-opacity-10">
+                                <div class="fw-bold small text-dark">تم تنفيذ طلب النقل السكني بنجاح</div>
+                                <div class="text-muted" style="font-size: 11.5px;">موقعك الجديد: مبنى الفاروق (أ) - غرفة (201) - سرير (B2).</div>
+                                <div class="text-muted mt-1" style="font-size: 10.5px;">2026/12/13 16:45</div>
+                            </a>
+                            
+                            <a href="notifications.html" class="dropdown-item py-2 px-3 border-bottom text-wrap ">
+                                <div class="fw-bold small text-dark">تم تخصيص سريرك السكني!</div>
+                                <div class="text-muted" style="font-size: 11.5px;">الموقع: مبنى الفاروق (أ) - غرفة (101) - سرير (B1). يرجى مراجعة م…</div>
+                                <div class="text-muted mt-1" style="font-size: 10.5px;">2026/12/10 22:41</div>
+                            </a>
+                            
+                        </div>
+                        <a href="notifications.html" class="dropdown-item text-center py-2 fw-bold small text-success bg-light">
+                            فتح مركز الإشعارات <i class="bi bi-arrow-left ms-1"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- قائمة حساب الموظف -->
+                <div class="dropdown">
+                    <button class="btn btn-outline-secondary btn-sm dropdown-toggle d-flex align-items-center gap-2 py-1 px-2" type="button" data-bs-toggle="dropdown">
+                        <i class="bi bi-person-circle fs-5 text-success"></i>
+                        <div class="text-end d-none d-sm-block">
+                            <div class="fw-bold text-dark" style="font-size: 12.5px; line-height: 1.2;">د. خالد العمري</div>
+                            <div class="text-muted" style="font-size: 10.5px;">
+                                مسؤول النظام/نيابة شؤون الطلاب
+                                
+                            </div>
+                        </div>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" style="border-radius: 11px;">
+                        <li>
+                            <a class="dropdown-item py-2" href="profile.html">
+                                <i class="bi bi-person-badge me-2 text-success"></i> الملف الشخصي وكلمة المرور
+                            </a>
+                        </li>
+                        
+                        <li>
+                            <a class="dropdown-item py-2" href="users_list.html">
+                                <i class="bi bi-gear me-2 text-secondary"></i> إدارة الحسابات والصلاحيات
+                            </a>
+                        </li>
+                        
+                        <li><hr class="dropdown-divider my-1"></li>
+                        <li>
+                            <a class="dropdown-item py-2 text-danger fw-bold" href="login.html" data-hci-confirm="هل أنت متأكد من تسجيل الخروج من المنصة؟ يمكنك العودة وتسجيل الدخول في أي وقت.">
+                                <i class="bi bi-box-arrow-right me-2"></i> تسجيل الخروج
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+                
+            </div>
+        </header>
+
+        
+        <div class="collapse d-md-none bg-white border-bottom px-3 py-2 mobile-search-drawer" id="mobileGlobalSearch">
+            <form action="/search/" method="GET">
+                <div class="input-group input-group-sm">
+                    <input type="text" name="q" class="form-control" placeholder="ابحث بالرقم الجامعي أو اسم الطالب..." value="">
+                    <button class="btn btn-university" type="submit"><i class="bi bi-search"></i> بحث</button>
+                </div>
+            </form>
+        </div>
+        
+
+        <!-- Body Content -->
+        <main class="content-body" id="mainContentArea" tabindex="-1">
+            <!-- القاعدة 1 و8: شريط التوجيه وتقليل العبء على الذاكرة قصيرة المدى -->
+            <div class="hci-context-strip no-print" aria-label="مسار الصفحة الحالي">
+                <div class="hci-breadcrumb">
+                    <i class="bi bi-compass text-success"></i>
+                    <a href="dashboard.html">
+                        الرئيسية
+                    </a>
+                    <span class="text-muted"><i class="bi bi-chevron-left" style="font-size: 10px;"></i></span>
+                    <span class="fw-bold text-dark" id="hciCurrentPageLabel">الصفحة الحالية</span>
+                </div>
+                <div class="d-flex align-items-center gap-2 small text-muted">
+                    
+                    <span><i class="bi bi-person-check text-success"></i> admin_affairs</span>
+                    
+                </div>
+            </div>
+
+            
+
+            
+<div class="page-header-bar mb-4">
+    <div>
+        <h4 class="page-title"><i class="bi bi-arrow-left-right text-success"></i> المناقلة الذرية وتغيير الغرف والأسرة</h4>
+        <p class="page-subtitle">تنفيذ النقل الذري الآمن بحجز السرير الجديد أولاً قبل تحرير السرير السابق مع حفظ تاريخ التنقل الكامل (FR-RTE-05..08)</p>
+    </div>
+    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+        الأسرة الشاغرة المتاحة للنقل: 23
+    </span>
+</div>
+
+<div class="row g-4">
+    <!-- نموذج تسجيل طلب مناقلة -->
+    <div class="col-lg-4">
+        <div class="card-custom">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-plus-circle-fill"></i> تسجيل طلب مناقلة / نقل</h5>
+            </div>
+            <div class="p-4">
+                <form method="POST">
+                    <input type="hidden" name="csrfmiddlewaretoken" value="8O88qm0LELKJFuygrJLz7T5sE9owAPdj1Z3eN93SgT7LXWRwu8MBQRIHiSytutFQ">
+                    <input type="hidden" name="action" value="create_transfer">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">الطالب المقيم وموقعه الحالي <span class="text-danger">*</span></label>
+                        <select name="residency_id" class="form-select" required>
+                            <option value="">-- اختر الطالب المقيم --</option>
+                            
+                            <option value="1">
+                                عبدالله محمد أحمد الشامي (202610001) — مبنى الفاروق (أ) غرفة 201 [سرير B2]
+                            </option>
+                            
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">السرير الشاغر المستهدف <span class="text-danger">*</span></label>
+                        <select name="target_bed_id" class="form-select" required>
+                            <option value="">-- اختر السرير المستهدف --</option>
+                            
+                            <option value="1">
+                                فرع سكن الطلاب الجامعي — مبنى الفاروق (أ) / غرفة (101) — سرير (B1)
+                            </option>
+                            
+                            <option value="2">
+                                فرع سكن الطلاب الجامعي — مبنى الفاروق (أ) / غرفة (101) — سرير (B2)
+                            </option>
+                            
+                            <option value="3">
+                                فرع سكن الطلاب الجامعي — مبنى الفاروق (أ) / غرفة (101) — سرير (B3)
+                            </option>
+                            
+                            <option value="4">
+                                فرع سكن الطلاب الجامعي — مبنى الفاروق (أ) / غرفة (101) — سرير (B4)
+                            </option>
+                            
+                            <option value="5">
+                                فرع سكن الطلاب الجامعي — مبنى الفاروق (أ) / غرفة (102) — سرير (B1)
+                            </option>
+                            
+                            <option value="6">
+                                فرع سكن الطلاب الجامعي — مبنى الفاروق (أ) / غرفة (102) — سرير (B2)
+                            </option>
+                            
+                            <option value="7">
+                                فرع سكن الطلاب الجامعي — مبنى الفاروق (أ) / غرفة (102) — سرير (B3)
+                            </option>
+                            
+                            <option value="8">
+                                فرع سكن الطلاب الجامعي — مبنى الفاروق (أ) / غرفة (102) — سرير (B4)
+                            </option>
+                            
+                            <option value="9">
+                                فرع سكن الطلاب الجامعي — مبنى الفاروق (أ) / غرفة (201) — سرير (B1)
+                            </option>
+                            
+                            <option value="11">
+                                فرع سكن الطلاب الجامعي — مبنى الفاروق (أ) / غرفة (201) — سرير (B3)
+                            </option>
+                            
+                            <option value="12">
+                                فرع سكن الطلاب الجامعي — مبنى الفاروق (أ) / غرفة (201) — سرير (B4)
+                            </option>
+                            
+                            <option value="13">
+                                فرع سكن الطالبات الجامعي — مبنى بلقيس (أ) / غرفة (101) — سرير (B1)
+                            </option>
+                            
+                            <option value="14">
+                                فرع سكن الطالبات الجامعي — مبنى بلقيس (أ) / غرفة (101) — سرير (B2)
+                            </option>
+                            
+                            <option value="15">
+                                فرع سكن الطالبات الجامعي — مبنى بلقيس (أ) / غرفة (101) — سرير (B3)
+                            </option>
+                            
+                            <option value="16">
+                                فرع سكن الطالبات الجامعي — مبنى بلقيس (أ) / غرفة (101) — سرير (B4)
+                            </option>
+                            
+                            <option value="17">
+                                فرع سكن الطالبات الجامعي — مبنى بلقيس (أ) / غرفة (102) — سرير (B1)
+                            </option>
+                            
+                            <option value="18">
+                                فرع سكن الطالبات الجامعي — مبنى بلقيس (أ) / غرفة (102) — سرير (B2)
+                            </option>
+                            
+                            <option value="19">
+                                فرع سكن الطالبات الجامعي — مبنى بلقيس (أ) / غرفة (102) — سرير (B3)
+                            </option>
+                            
+                            <option value="20">
+                                فرع سكن الطالبات الجامعي — مبنى بلقيس (أ) / غرفة (102) — سرير (B4)
+                            </option>
+                            
+                            <option value="21">
+                                فرع سكن الطالبات الجامعي — مبنى بلقيس (أ) / غرفة (201) — سرير (B1)
+                            </option>
+                            
+                            <option value="22">
+                                فرع سكن الطالبات الجامعي — مبنى بلقيس (أ) / غرفة (201) — سرير (B2)
+                            </option>
+                            
+                            <option value="23">
+                                فرع سكن الطالبات الجامعي — مبنى بلقيس (أ) / غرفة (201) — سرير (B3)
+                            </option>
+                            
+                            <option value="24">
+                                فرع سكن الطالبات الجامعي — مبنى بلقيس (أ) / غرفة (201) — سرير (B4)
+                            </option>
+                            
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">مبررات طلب النقل <span class="text-danger">*</span></label>
+                        <textarea name="reason" class="form-control" rows="3" required placeholder="اذكر سبب المناقلة أو التوجيه الصحي/التشغيلي..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-university w-100">
+                        <i class="bi bi-send-check"></i> قيد طلب المناقلة
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- سجل طلبات المناقلة -->
+    <div class="col-lg-8">
+        <div class="card-custom">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-clock-history"></i> سجل طلبات المناقلة وحركات النقل (2)</h5>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>الطالب المقيم</th>
+                            <th>الموقع السابق</th>
+                            <th>الموقع المستهدف</th>
+                            <th>الحالة</th>
+                            <th class="text-center">الإجراء</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        
+                        <tr>
+                            <td class="fw-bold">#2</td>
+                            <td>
+                                <div class="fw-bold">عبدالله محمد أحمد الشامي</div>
+                                <div class="small text-muted"><code>202610001</code></div>
+                                <div class="small text-muted">رر</div>
+                            </td>
+                            <td class="small">
+                                <div class="fw-bold">مبنى الفاروق (أ)</div>
+                                <div class="text-muted">غرفة (101) • سرير (B1)</div>
+                            </td>
+                            <td class="small">
+                                <div class="fw-bold text-primary">مبنى الفاروق (أ)</div>
+                                <div class="text-muted">غرفة (201) • سرير (B2)</div>
+                            </td>
+                            <td>
+                                
+                                <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle-fill"></i> تم النقل الذري</span>
+                                
+                            </td>
+                            <td class="text-center">
+                                
+                                <span class="small text-success fw-bold">2026/12/13</span>
+                                
+                            </td>
+                        </tr>
+                        
+                        <tr>
+                            <td class="fw-bold">#1</td>
+                            <td>
+                                <div class="fw-bold">عبدالله محمد أحمد الشامي</div>
+                                <div class="small text-muted"><code>202610001</code></div>
+                                <div class="small text-muted">لىليل</div>
+                            </td>
+                            <td class="small">
+                                <div class="fw-bold">مبنى الفاروق (أ)</div>
+                                <div class="text-muted">غرفة (101) • سرير (B1)</div>
+                            </td>
+                            <td class="small">
+                                <div class="fw-bold text-primary">مبنى بلقيس (أ)</div>
+                                <div class="text-muted">غرفة (201) • سرير (B1)</div>
+                            </td>
+                            <td>
+                                
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle" title="انت مريض"><i class="bi bi-x-circle-fill"></i> مرفوض</span>
+                                
+                            </td>
+                            <td class="text-center">
+                                
+                                <span class="small text-muted">انت مريض</span>
+                                
+                            </td>
+                        </tr>
+                        
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+        </main>
+    </div>
+
+    
+
+    <!-- القاعدة 6 و7: نافذة التأكيد الموحدة لإبقاء المستخدم في موضع التحكم ومنع الإجراءات غير المقصودة -->
+    <div class="modal fade no-print" id="hciConfirmModal" tabindex="-1" aria-labelledby="hciConfirmTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow" style="border-radius: 14px;">
+                <div class="modal-header bg-warning-subtle border-bottom-0">
+                    <h6 class="modal-title fw-bold text-dark" id="hciConfirmTitle">
+                        <i class="bi bi-exclamation-triangle-fill text-warning me-1"></i> تأكيد تنفيذ الإجراء
+                    </h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+                </div>
+                <div class="modal-body py-3">
+                    <p class="mb-0 small text-dark lh-lg" id="hciConfirmMessage">هل أنت متأكد من رغبتك في المتابعة؟</p>
+                </div>
+                <div class="modal-footer bg-light border-top-0">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">
+                        <i class="bi bi-arrow-return-right"></i> تراجع والبقاء
+                    </button>
+                    <button type="button" class="btn btn-danger btn-sm" id="hciConfirmProceedBtn">
+                        <i class="bi bi-check2-circle"></i> تأكيد المتابعة
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- القاعدة 2: نافذة اختصارات لوحة المفاتيح وقابلية الاستخدام الشاملة -->
+    <div class="modal fade no-print" id="hciShortcutsModal" tabindex="-1" aria-labelledby="hciShortcutsTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow" style="border-radius: 14px;">
+                <div class="modal-header bg-success text-white">
+                    <h6 class="modal-title fw-bold" id="hciShortcutsTitle">
+                        <i class="bi bi-keyboard me-1"></i> الاختصارات السريعة وإعدادات القراءة
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+                </div>
+                <div class="modal-body small">
+                    <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                        <span class="fw-bold">حجم الخط في الواجهة:</span>
+                        <div class="btn-group font-scale-group" role="group">
+                            <button type="button" class="btn btn-outline-secondary" data-scale="sm" onclick="setHciFontScale('sm')">صغير A-</button>
+                            <button type="button" class="btn btn-outline-secondary" data-scale="md" onclick="setHciFontScale('md')">قياسي A</button>
+                            <button type="button" class="btn btn-outline-secondary" data-scale="lg" onclick="setHciFontScale('lg')">كبير A+</button>
+                        </div>
+                    </div>
+                    <div class="fw-bold text-success mb-2">اختصارات لوحة المفاتيح للمستخدمين المتمرسين:</div>
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span>الانتقال الفوري لحقل البحث</span>
+                        <span><kbd class="hci-kbd">/</kbd> أو <kbd class="hci-kbd">Ctrl</kbd> + <kbd class="hci-kbd">K</kbd></span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span>العودة للوحة الرئيسية</span>
+                        <span><kbd class="hci-kbd">Alt</kbd> + <kbd class="hci-kbd">H</kbd></span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span>عرض هذه النافذة الإرشادية</span>
+                        <span><kbd class="hci-kbd">?</kbd></span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1">
+                        <span>إغلاق القوائم الجانبية والنوافذ</span>
+                        <span><kbd class="hci-kbd">Esc</kbd></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- إشعار منبثق خفيف للتغذية الراجعة الفورية (القاعدة 3) -->
+    <div class="position-fixed bottom-0 start-0 p-3 no-print" style="z-index: 1090;">
+        <div id="hciFeedbackToast" class="toast align-items-center text-bg-dark border-0 shadow" role="status" aria-live="polite">
+            <div class="d-flex">
+                <div class="toast-body small fw-bold" id="hciFeedbackToastBody">تم التنفيذ بنجاح</div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="إغلاق"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bootstrap 5 JS Bundle (Local Offline Vendor Asset) -->
+    <script src="../static/vendor/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // القاعدة 2 و7: حفظ واستعادة تفضيل حجم الخط للمستخدم
+        function setHciFontScale(scale) {
+            document.documentElement.setAttribute('data-font-scale', scale);
+            try { localStorage.setItem('su_hci_font_scale', scale); } catch (e) {}
+            document.querySelectorAll('.font-scale-group [data-scale]').forEach(function (btn) {
+                btn.classList.toggle('active', btn.getAttribute('data-scale') === scale);
+            });
+        }
+        (function () {
+            try {
+                var savedScale = localStorage.getItem('su_hci_font_scale') || 'md';
+                setHciFontScale(savedScale);
+            } catch (e) {}
+        })();
+
+        function showHciToast(msg) {
+            var toastEl = document.getElementById('hciFeedbackToast');
+            var bodyEl = document.getElementById('hciFeedbackToastBody');
+            if (!toastEl || !bodyEl || typeof bootstrap === 'undefined') return;
+            bodyEl.textContent = msg;
+            bootstrap.Toast.getOrCreateInstance(toastEl, { delay: 2400 }).show();
+        }
+
+        function toggleMobileSidebar(open) {
+            var sb = document.getElementById('appSidebar');
+            var bd = document.getElementById('sidebarBackdrop');
+            if (!sb || !bd) return;
+            if (open) {
+                sb.classList.add('show');
+                bd.classList.add('show');
+                document.body.style.overflow = 'hidden';
+            } else {
+                sb.classList.remove('show');
+                bd.classList.remove('show');
+                document.body.style.overflow = '';
+            }
+        }
+
+        // القاعدة 2: اختصارات لوحة المفاتيح السريعة
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') toggleMobileSidebar(false);
+            var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+            var isTyping = (tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable));
+
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                var sInput = document.getElementById('globalSearchInput') || document.querySelector('input[type="search"], input[name="q"]');
+                if (sInput) {
+                    e.preventDefault();
+                    sInput.focus();
+                    sInput.select();
+                }
+            } else if (!isTyping && e.key === '/') {
+                var sInput2 = document.getElementById('globalSearchInput') || document.querySelector('input[type="search"], input[name="q"]');
+                if (sInput2) {
+                    e.preventDefault();
+                    sInput2.focus();
+                }
+            } else if (!isTyping && e.key === '?') {
+                var mEl = document.getElementById('hciShortcutsModal');
+                if (mEl && typeof bootstrap !== 'undefined') {
+                    e.preventDefault();
+                    bootstrap.Modal.getOrCreateInstance(mEl).show();
+                }
+            } else if (e.altKey && e.key.toLowerCase() === 'h') {
+                e.preventDefault();
+                window.location.href = "/";
+            }
+        });
+
+        window.addEventListener('resize', function () {
+            if (window.innerWidth >= 992) toggleMobileSidebar(false);
+        });
+
+        document.addEventListener('DOMContentLoaded', function () {
+            // القاعدة 1 و8: تحديث مسار الصفحة الحالي تلقائياً من القائمة النشطة أو عنوان الصفحة
+            var activeLink = document.querySelector('.sidebar-link.active');
+            var pageTitle = document.querySelector('.page-title');
+            var crumbLabel = document.getElementById('hciCurrentPageLabel');
+            if (crumbLabel) {
+                var txt = activeLink ? activeLink.textContent.trim() : (pageTitle ? pageTitle.textContent.trim() : document.title.split('-')[0].trim());
+                crumbLabel.textContent = txt.replace(/\d+$/, '').trim() || 'الرئيسية';
+            }
+
+            // تغليف تلقائي لأي جدول غير محاط بـ table-responsive
+            document.querySelectorAll('main.content-body table.table').forEach(function (tbl) {
+                if (!tbl.closest('.table-responsive')) {
+                    var wrapper = document.createElement('div');
+                    wrapper.className = 'table-responsive';
+                    tbl.parentNode.insertBefore(wrapper, tbl);
+                    wrapper.appendChild(tbl);
+                }
+            });
+
+            // القاعدة 3 و8: نسخ الرموز المرجعية والأرقام الجامعية والحوافظ بنقرة واحدة
+            document.querySelectorAll('main.content-body code, main.content-body .font-monospace').forEach(function (codeEl) {
+                var val = (codeEl.textContent || '').trim();
+                if (val.length >= 5 && val.length <= 40 && !codeEl.closest('button, a') && !codeEl.dataset.copyBound) {
+                    codeEl.dataset.copyBound = '1';
+                    codeEl.classList.add('hci-copy-chip');
+                    codeEl.title = 'انقر لنسخ الرقم/المرجع';
+                    codeEl.addEventListener('click', function () {
+                        if (navigator.clipboard) {
+                            navigator.clipboard.writeText(val).then(function () {
+                                showHciToast('تم نسخ "' + val + '" إلى الحافظة ✓');
+                            });
+                        }
+                    });
+                }
+            });
+
+            // القاعدة 5: منع أخطاء التواريخ المعكوسة تلقائياً (end_date >= start_date)
+            document.querySelectorAll('form').forEach(function (form) {
+                var startIn = form.querySelector('input[type="date"][name*="start"]');
+                var endIn = form.querySelector('input[type="date"][name*="end"]');
+                if (startIn && endIn) {
+                    var syncDates = function () {
+                        if (startIn.value) {
+                            endIn.min = startIn.value;
+                            if (endIn.value && endIn.value < startIn.value) {
+                                endIn.value = startIn.value;
+                                showHciToast('تم ضبط تاريخ النهاية تلقائياً ليتوافق مع تاريخ البداية');
+                            }
+                        }
+                        var durBadge = form.querySelector('[data-leave-duration-output]');
+                        if (durBadge && startIn.value && endIn.value) {
+                            var d1 = new Date(startIn.value);
+                            var d2 = new Date(endIn.value);
+                            var days = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
+                            durBadge.textContent = 'المدة المحسوبة: ' + days + ' يوم';
+                        }
+                    };
+                    startIn.addEventListener('change', syncDates);
+                    endIn.addEventListener('change', syncDates);
+                    syncDates();
+                }
+            });
+
+            // القاعدة 3 و5: تغذية راجعة فورية وفحص مسبق لحجم وصيغة الملفات المرفوعة
+            document.querySelectorAll('input[type="file"]').forEach(function (fileIn) {
+                fileIn.addEventListener('change', function () {
+                    var existing = fileIn.parentNode.querySelector('.hci-file-feedback');
+                    if (existing) existing.remove();
+                    if (!fileIn.files || !fileIn.files.length) return;
+                    var f = fileIn.files[0];
+                    var maxBytes = 5 * 1024 * 1024;
+                    var ext = '.' + f.name.split('.').pop().toLowerCase();
+                    var accept = (fileIn.getAttribute('accept') || '.pdf,.jpg,.jpeg,.png').toLowerCase();
+                    var allowedList = accept.split(',').map(function (s) { return s.trim(); });
+
+                    var note = document.createElement('div');
+                    note.className = 'hci-file-feedback small mt-1';
+                    if (allowedList.length && allowedList[0] && allowedList.indexOf(ext) === -1) {
+                        note.className += ' text-danger fw-bold';
+                        note.innerHTML = '<i class="bi bi-x-circle-fill"></i> صيغة غير مدعومة (' + ext + '). الصيغ المسموحة: ' + accept;
+                        fileIn.value = '';
+                    } else if (f.size > maxBytes) {
+                        note.className += ' text-danger fw-bold';
+                        note.innerHTML = '<i class="bi bi-exclamation-triangle-fill"></i> حجم الملف كبير (' + (f.size / 1048576).toFixed(1) + ' م.ب). الحد الأقصى 5 م.ب.';
+                        fileIn.value = '';
+                    } else {
+                        var sizeText = f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + ' ك.ب' : (f.size / 1048576).toFixed(2) + ' م.ب';
+                        note.className += ' text-success fw-semibold';
+                        note.innerHTML = '<i class="bi bi-check-circle-fill"></i> جاهز للرفع: ' + f.name + ' (' + sizeText + ')';
+                    }
+                    fileIn.parentNode.appendChild(note);
+                });
+            });
+
+            // القاعدة 6 و7: نافذة تأكيد موحدة للإجراءات الحساسة + القاعدة 3: مؤشر تحميل ومنع الإرسال المزدوج
+            var pendingAction = null;
+            var confirmModalEl = document.getElementById('hciConfirmModal');
+            var confirmMsgEl = document.getElementById('hciConfirmMessage');
+            var confirmProceedBtn = document.getElementById('hciConfirmProceedBtn');
+
+            if (confirmProceedBtn && confirmModalEl) {
+                confirmProceedBtn.addEventListener('click', function () {
+                    var act = pendingAction;
+                    pendingAction = null;
+                    bootstrap.Modal.getOrCreateInstance(confirmModalEl).hide();
+                    if (!act) return;
+                    if (act.type === 'link') {
+                        window.location.href = act.href;
+                    } else if (act.type === 'form') {
+                        act.form.dataset.hciConfirmed = '1';
+                        if (act.submitter && act.form.requestSubmit) {
+                            act.form.requestSubmit(act.submitter);
+                        } else {
+                            act.form.submit();
+                        }
+                    }
+                });
+            }
+
+            document.querySelectorAll('a[data-hci-confirm]').forEach(function (link) {
+                link.addEventListener('click', function (e) {
+                    if (!confirmModalEl || typeof bootstrap === 'undefined') return;
+                    e.preventDefault();
+                    confirmMsgEl.textContent = link.getAttribute('data-hci-confirm');
+                    pendingAction = { type: 'link', href: link.href };
+                    bootstrap.Modal.getOrCreateInstance(confirmModalEl).show();
+                });
+            });
+
+            document.querySelectorAll('form').forEach(function (form) {
+                form.addEventListener('submit', function (e) {
+                    var submitter = e.submitter || form.querySelector('button[type="submit"]');
+                    var confirmMsg = (submitter && submitter.getAttribute('data-hci-confirm')) || form.getAttribute('data-hci-confirm');
+                    if (confirmMsg && form.dataset.hciConfirmed !== '1' && confirmModalEl && typeof bootstrap !== 'undefined') {
+                        e.preventDefault();
+                        confirmMsgEl.textContent = confirmMsg;
+                        pendingAction = { type: 'form', form: form, submitter: submitter };
+                        bootstrap.Modal.getOrCreateInstance(confirmModalEl).show();
+                        return;
+                    }
+                    if ((form.method || '').toUpperCase() === 'POST' && form.checkValidity()) {
+                        if (form.dataset.hciSubmitting === '1') {
+                            e.preventDefault();
+                            return;
+                        }
+                        form.dataset.hciSubmitting = '1';
+                        if (submitter && !submitter.classList.contains('no-loading-state')) {
+                            submitter.disabled = true;
+                            submitter.innerHTML = '<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> جاري التنفيذ...';
+                        }
+                    }
+                });
+            });
+        });
+    </script>
+    
+
+    <script src="../static/js/api_bridge.js"></script>
+</body>
+</html>

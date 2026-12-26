@@ -1,0 +1,396 @@
+{% extends 'base/base.html' %}
+
+{% block title %}إدارة العهد والأثاث والغرامات الإدارية - سكن جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-exclamation-octagon-fill text-danger"></i> المخالفات والغرامات</h4>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="{% url 'custody_assets' %}" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-box-seam"></i> العهد وجرد الغرف
+        </a>
+        {% if can_manage_violation_pricing %}
+        <button class="btn btn-gold btn-sm" data-bs-toggle="modal" data-bs-target="#violationPricingModal">
+            <i class="bi bi-cash-coin"></i> لائحة الغرامات
+        </button>
+        {% endif %}
+        <button class="btn btn-danger btn-sm" data-bs-toggle="modal" data-bs-target="#createViolationModal">
+            <i class="bi bi-plus-circle"></i> تسجيل مخالفة
+        </button>
+    </div>
+</div>
+
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-exclamation-triangle-fill text-danger me-2"></i> سجل المخالفات والغرامات</h5>
+        <span class="badge bg-danger">{{ violations.count }}</span>
+    </div>
+    <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+                    <thead class="table-light">
+                        <tr>
+                            <th>الطالب المقيم</th>
+                            <th>التصنيف والتفاصيل</th>
+                            <th>الغرامة والاعتماد</th>
+                            <th>التسوية</th>
+                            <th class="text-center">الإجراء</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for v in violations %}
+                        <tr>
+                            <td>
+                                <div class="fw-bold">{{ v.student_name }}</div>
+                                <small class="text-muted"><code>{{ v.student_university_id }}</code></small>
+                                {% if v.building %}<div class="small text-muted">{{ v.building.name }}</div>{% endif %}
+                            </td>
+                            <td>
+                                <div class="fw-bold">{{ v.get_violation_type_display }}</div>
+                                <div class="d-flex gap-1 flex-wrap my-1">
+                                    <span class="badge bg-light text-dark border">{{ v.get_severity_display }}</span>
+                                    <span class="badge bg-secondary-subtle text-secondary">{{ v.penalty_action }}</span>
+                                </div>
+                                <small class="text-muted d-block">{{ v.description }}</small>
+                            </td>
+                            <td>
+                                <strong class="text-danger d-block">{{ v.fine_amount }} ر.ي</strong>
+                                {% if v.workflow_status == 'DRAFT' %}
+                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle">بلاغ مبدئي</span>
+                                {% elif v.workflow_status == 'APPROVED' %}
+                                <span class="badge bg-success-subtle text-success border border-success-subtle">معتمدة</span>
+                                {% elif v.workflow_status == 'UNDER_APPEAL' %}
+                                <span class="badge bg-info-subtle text-info border border-info-subtle">قيد التظلم</span>
+                                {% else %}
+                                <span class="badge bg-secondary">{{ v.get_workflow_status_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge {% if v.settlement_status == 'SETTLED' or v.settlement_status == 'NO_FINE' %}bg-success{% elif v.settlement_status == 'CANCELLED' %}bg-secondary{% else %}bg-warning text-dark{% endif %}">
+                                    {{ v.get_settlement_status_display }}
+                                </span>
+                                {% for st in v.settlements.all %}
+                                <div class="small text-muted mt-1">
+                                    <code>{{ st.reference_number }}</code> ({{ st.get_settlement_method_display }})
+                                </div>
+                                {% endfor %}
+                            </td>
+                            <td class="text-center">
+                                <div class="d-flex flex-column gap-1 align-items-center">
+                                    {% if v.workflow_status == 'DRAFT' and can_approve_violation %}
+                                    <form method="POST" class="d-inline">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="approve_violation">
+                                        <input type="hidden" name="violation_id" value="{{ v.id }}">
+                                        <button type="submit" class="btn btn-sm btn-outline-success py-1 px-2" style="font-size: 11px;">
+                                            <i class="bi bi-shield-check me-1"></i> اعتماد البلاغ
+                                        </button>
+                                    </form>
+                                    {% endif %}
+
+                                    {% if v.settlement_status == 'UNSETTLED' %}
+                                    <button type="button" class="btn btn-sm btn-university py-1 px-2" style="font-size: 11px;"
+                                            data-bs-toggle="collapse" data-bs-target="#settleBox{{ v.id }}">
+                                        <i class="bi bi-receipt-cutoff me-1"></i> تسوية إدارية
+                                    </button>
+                                    {% elif v.settlement_status == 'SETTLED' %}
+                                    <small class="text-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i> مسواة</small>
+                                    {% endif %}
+                                </div>
+                                {% if v.settlement_status == 'UNSETTLED' %}
+                                <div class="collapse mt-2 text-end" id="settleBox{{ v.id }}">
+                                    <form method="POST" class="p-2 bg-light border rounded">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="settle">
+                                        <input type="hidden" name="violation_id" value="{{ v.id }}">
+                                        <select name="settlement_method" class="form-select form-select-sm mb-1">
+                                            {% for m_code, m_label in settlement_methods %}
+                                            <option value="{{ m_code }}">{{ m_label }}</option>
+                                            {% endfor %}
+                                        </select>
+                                        <input type="text" name="reference_number" class="form-control form-control-sm mb-1" placeholder="رقم السند الإداري (اختياري)">
+                                        <input type="text" name="settlement_notes" class="form-control form-control-sm mb-1" placeholder="ملاحظات التسوية...">
+                                        <button type="submit" class="btn btn-sm btn-success w-100">تأكيد التسوية</button>
+                                    </form>
+                                </div>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="text-center text-muted py-4">لا توجد مخالفات مسجلة</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+<!-- Modal تسجيل مخالفة جديدة -->
+<div class="modal fade" id="createViolationModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_violation">
+                <div class="modal-header bg-danger text-white">
+                    <h6 class="modal-title fw-bold">تسجيل مخالفة وغرامة سكنية</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">الطالب المقيم <span class="text-danger">*</span></label>
+                        <select name="residency_id" id="violationResidencySelect" class="form-select" onchange="applyViolationTypePreset(document.getElementById('violationTypeSelect'))" required>
+                            {% for r in active_residencies %}
+                            <option value="{{ r.id }}" data-year-id="{{ r.academic_year_id }}">{{ r.student_name }} ({{ r.student_university_id }}) — {{ r.building.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">تصنيف المخالفة من الدليل القياسي</label>
+                        <select name="violation_type_ref_id" id="violationTypeSelect" class="form-select" onchange="applyViolationTypePreset(this)">
+                            <option value="">-- تصنيف مخصص --</option>
+                            {% for vt in violation_types %}
+                            <option value="{{ vt.id }}" data-name="{{ vt.name }}" data-fine="{{ vt.default_fine_amount }}" data-severity="{{ vt.severity }}">
+                                {{ vt.name }} ({{ vt.get_severity_display }} — {{ vt.default_fine_amount }} ر.ي)
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-12 col-sm-7">
+                            <label class="form-label small fw-bold">مسمى المخالفة</label>
+                            <input type="text" name="violation_type" id="violationTypeInput" class="form-control" placeholder="يُملأ تلقائياً عند اختيار التصنيف أو اكتب مسمى مخصص">
+                        </div>
+                        <div class="col-12 col-sm-5">
+                            <label class="form-label small fw-bold">درجة الجسامة</label>
+                            <select name="severity" id="violationSeveritySelect" class="form-select">
+                                {% for s_code, s_label in severity_choices %}
+                                <option value="{{ s_code }}" {% if s_code == 'MEDIUM' %}selected{% endif %}>{{ s_label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-bold">مبلغ الغرامة الإدارية (ر.ي)</label>
+                            <input type="number" step="0.01" min="0" name="fine_amount" id="violationFineInput" class="form-control" value="3000.00" required>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-bold">الإجراء العقابي</label>
+                            <input type="text" name="penalty_action" id="violationPenaltyInput" class="form-control" value="إنذار كتابي وغرامة إدارية">
+                        </div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">التفاصيل والأدلة <span class="text-danger">*</span></label>
+                        <textarea name="description" class="form-control" rows="2" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-danger btn-sm">حفظ المخالفة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal تسجيل عهدة جديدة -->
+<div class="modal fade" id="createCustodyModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_custody">
+                <div class="modal-header bg-success text-white">
+                    <h6 class="modal-title fw-bold">إسناد عهدة / أثاث سكني</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">إقامة الطالب المستلم (اختياري لعهدة مخزن المبنى)</label>
+                        <select name="residency_id" class="form-select">
+                            <option value="">-- عهدة مبنى عامة في المخزن --</option>
+                            {% for r in active_residencies %}
+                            <option value="{{ r.id }}">{{ r.student_name }} — {{ r.building.name }} غرفة {{ r.room.room_number }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">المبنى (للعهدة العامة)</label>
+                        <select name="building_id" class="form-select">
+                            {% for b in buildings %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">اسم العهدة <span class="text-danger">*</span></label>
+                            <input type="text" name="item_name" class="form-control" placeholder="مرتبة طبية / دولاب" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">كود العهدة الجامعي <span class="text-danger">*</span></label>
+                            <input type="text" name="item_code" class="form-control" placeholder="AST-2026-101" required>
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">التصنيف</label>
+                            <input type="text" name="category" class="form-control" value="أثاث غرفة">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">الحالة الفنية عند التسليم</label>
+                            <input type="text" name="condition" class="form-control" value="ممتاز">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university btn-sm">حفظ العهدة</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal إدارة لائحة وتسعيرة الغرامات السنوية حسب العام السكني -->
+{% if can_manage_violation_pricing and selected_pricing_year %}
+<div class="modal fade" id="violationPricingModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h6 class="modal-title fw-bold">
+                    <i class="bi bi-cash-coin text-warning me-1"></i> لائحة وتسعيرة المخالفات والغرامات حسب العام السكني
+                </h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <!-- اختيار العام السكني لعرض أو تعديل تسعيرة غراماته بشكل مستقل -->
+                <form method="GET" class="p-2 px-3 bg-light border rounded-3 mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <input type="hidden" name="open_pricing" value="1">
+                    <div class="small fw-bold text-dark">
+                        <i class="bi bi-calendar-check text-success me-1"></i> اختر العام السكني لضبط أو استعراض تسعيرة غراماته:
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <select name="pricing_year" class="form-select form-select-sm" onchange="this.form.submit()">
+                            {% for ay in academic_years %}
+                            <option value="{{ ay.id }}" {% if ay.id == selected_pricing_year.id %}selected{% endif %}>
+                                {{ ay.name }} ({{ ay.get_status_display }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </form>
+
+                {% if selected_pricing_year.is_read_only %}
+                <div class="alert alert-warning py-2 small">
+                    <i class="bi bi-lock-fill me-1"></i> العام السكني <strong>{{ selected_pricing_year.name }}</strong> مغلق للقراءة فقط؛ تُعرض أسعاره التاريخية دون إمكانية تعديلها.
+                </div>
+                {% else %}
+                <div class="alert alert-info py-2 small">
+                    <i class="bi bi-shield-check me-1"></i> تعديل المبالغ هنا يطبق على العام <strong>{{ selected_pricing_year.name }}</strong> فقط، ولا يغير مبالغ المخالفات المسجلة مسبقاً أو تسعيرة الأعوام السابقة.
+                </div>
+                {% endif %}
+
+                <!-- جدول تعديل أسعار تصنيفات المخالفات للعام المحدد -->
+                <div class="mb-3">
+                    {% for vf in selected_year_fees %}
+                    <form method="POST" class="p-2 border rounded-3 mb-2 bg-white">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="save_year_violation_fee">
+                        <input type="hidden" name="pricing_year_id" value="{{ selected_pricing_year.id }}">
+                        <input type="hidden" name="violation_type_id" value="{{ vf.violation_type.id }}">
+                        <div class="row g-2 align-items-end">
+                            <div class="col-12 col-md-4">
+                                <label class="form-label small fw-bold mb-1">{{ vf.violation_type.name }} (<code>{{ vf.violation_type.code }}</code>)</label>
+                                <select name="severity" class="form-select form-select-sm" {% if selected_pricing_year.is_read_only %}disabled{% endif %}>
+                                    {% for s_code, s_label in severity_choices %}
+                                    <option value="{{ s_code }}" {% if vf.violation_type.severity == s_code %}selected{% endif %}>{{ s_label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label small fw-bold text-danger mb-1">الغرامة للعام (ر.ي)</label>
+                                <input type="number" step="0.01" min="0" name="fine_amount" class="form-control form-control-sm fw-bold" value="{{ vf.fine_amount }}" {% if selected_pricing_year.is_read_only %}disabled{% endif %} required>
+                            </div>
+                            <div class="col-6 col-md-3">
+                                <label class="form-label small fw-bold mb-1">الإجراء العقابي</label>
+                                <input type="text" name="default_penalty_action" class="form-control form-control-sm" value="{{ vf.default_penalty_action }}" {% if selected_pricing_year.is_read_only %}disabled{% endif %}>
+                            </div>
+                            <div class="col-12 col-md-2">
+                                {% if not selected_pricing_year.is_read_only %}
+                                <button type="submit" class="btn btn-sm btn-university w-100">
+                                    <i class="bi bi-check2"></i> حفظ
+                                </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </form>
+                    {% endfor %}
+                </div>
+
+                <!-- إضافة تصنيف مخالفة جديد للدليل وتسعيره للعام المحدد -->
+                {% if not selected_pricing_year.is_read_only %}
+                <form method="POST" class="p-3 border border-success-subtle rounded-3 bg-success bg-opacity-10">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_violation_type">
+                    <input type="hidden" name="pricing_year_id" value="{{ selected_pricing_year.id }}">
+                    <div class="fw-bold small text-success mb-2"><i class="bi bi-plus-circle-fill me-1"></i> إضافة تصنيف مخالفة جديد للائحة ({{ selected_pricing_year.name }}):</div>
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-sm-5">
+                            <input type="text" name="name" class="form-control form-control-sm" placeholder="مسمى المخالفة (مثال: استخدام سخان كهربائي ممنوع)" required>
+                        </div>
+                        <div class="col-6 col-sm-3">
+                            <select name="severity" class="form-select form-select-sm">
+                                {% for s_code, s_label in severity_choices %}
+                                <option value="{{ s_code }}" {% if s_code == 'MEDIUM' %}selected{% endif %}>{{ s_label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6 col-sm-2">
+                            <input type="number" step="0.01" min="0" name="fine_amount" class="form-control form-control-sm" placeholder="المبلغ (ر.ي)" value="3000.00" required>
+                        </div>
+                        <div class="col-12 col-sm-2">
+                            <button type="submit" class="btn btn-sm btn-success w-100">إضافة</button>
+                        </div>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script>
+const YEAR_VIOLATION_PRICING = {{ year_violation_pricing_json|default:"{}"|safe }};
+
+function applyViolationTypePreset(sel) {
+    if (!sel) return;
+    const opt = sel.options[sel.selectedIndex];
+    if (!opt || !opt.value) return;
+    document.getElementById('violationTypeInput').value = opt.dataset.name || '';
+
+    const resSel = document.getElementById('violationResidencySelect');
+    const resOpt = resSel ? resSel.options[resSel.selectedIndex] : null;
+    const yearId = resOpt ? resOpt.dataset.yearId : '';
+    const yearSpecific = (yearId && YEAR_VIOLATION_PRICING[yearId + ':' + opt.value]) || null;
+
+    document.getElementById('violationFineInput').value = yearSpecific ? yearSpecific.fine : (opt.dataset.fine || '0.00');
+    const penIn = document.getElementById('violationPenaltyInput');
+    if (penIn && yearSpecific && yearSpecific.penalty) {
+        penIn.value = yearSpecific.penalty;
+    }
+    if (opt.dataset.severity) {
+        document.getElementById('violationSeveritySelect').value = opt.dataset.severity;
+    }
+}
+
+{% if open_pricing_modal %}
+document.addEventListener('DOMContentLoaded', function () {
+    const el = document.getElementById('violationPricingModal');
+    if (el && typeof bootstrap !== 'undefined') {
+        bootstrap.Modal.getOrCreateInstance(el).show();
+    }
+});
+{% endif %}
+</script>
+{% endblock %}

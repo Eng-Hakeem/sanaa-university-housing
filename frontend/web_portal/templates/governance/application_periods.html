@@ -1,0 +1,205 @@
+{% extends 'base/base.html' %}
+
+{% block title %}إدارة فترات ونوافذ التقديم والتجديد المستقلة - سكن جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-calendar-range text-success"></i> فترات التقديم</h4>
+    </div>
+    <button type="button" class="btn btn-university btn-sm" data-bs-toggle="modal" data-bs-target="#createPeriodModal">
+        <i class="bi bi-plus-circle"></i> فترة جديدة
+    </button>
+</div>
+
+<!-- جدول فترات التقديم -->
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-clock-history me-2"></i> سجل فترات ونوافذ التقديم المنشأة</h5>
+        <span class="badge bg-success">{{ periods.count }} فترة مسجلة</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+            <thead class="table-light">
+                <tr>
+                    <th>مسمى فترة التقديم</th>
+                    <th>العام السكني</th>
+                    <th>الفرع المستهدف</th>
+                    <th>الفئة المستهدفة</th>
+                    <th>فترة الاستقبال</th>
+                    <th>حالة النافذة الحالية</th>
+                    <th class="text-center">إجراءات التحكم الفوري</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in periods %}
+                <tr>
+                    <td class="fw-bold text-success">
+                        <i class="bi bi-door-open text-warning me-1"></i> {{ p.title }}
+                        {% if p.instructions %}
+                        <br><small class="text-muted fw-normal">{{ p.instructions|truncatechars:45 }}</small>
+                        {% endif %}
+                    </td>
+                    <td>{{ p.academic_year.name }}</td>
+                    <td>
+                        {% if p.branch %}
+                        <span class="badge bg-light text-dark border">{{ p.branch.name }}</span>
+                        {% else %}
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">جميع الفروع</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if p.target_audience == 'FRESHMEN' %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-person-plus me-1"></i> المستجدين</span>
+                        {% elif p.target_audience == 'RENEWAL' %}
+                        <span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="bi bi-arrow-repeat me-1"></i> تجديد القدامى</span>
+                        {% elif p.target_audience == 'HOSTING' %}
+                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle"><i class="bi bi-people me-1"></i> استضافة طرف ثالث</span>
+                        {% else %}
+                        <span class="badge bg-secondary-subtle text-secondary">عام للجميع</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="badge bg-light text-dark border">
+                            {{ p.start_date|date:"Y/m/d" }} ➔ {{ p.end_date|date:"Y/m/d" }}
+                        </span>
+                    </td>
+                    <td>
+                        {% if p.window_state == 'OPEN_NOW' %}
+                        <span class="badge bg-success px-2 py-1"><i class="bi bi-check2-circle me-1"></i> مفتوحة وتستقبل الآن</span>
+                        {% elif p.window_state == 'SCHEDULED' %}
+                        <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1"><i class="bi bi-calendar-check me-1"></i> مفعّلة ومجدولة (تبدأ {{ p.start_date|date:"Y/m/d" }})</span>
+                        {% elif p.window_state == 'WAITING_YEAR_OPEN' %}
+                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle px-2 py-1"><i class="bi bi-hourglass-split me-1"></i> مجدولة بانتظار فتح العام</span>
+                        {% elif p.window_state == 'PAUSED' %}
+                        <span class="badge bg-warning text-dark px-2 py-1"><i class="bi bi-pause-circle me-1"></i> موقوفة مؤقتاً</span>
+                        {% elif p.window_state == 'EXPIRED' %}
+                        <span class="badge bg-secondary-subtle text-secondary border px-2 py-1"><i class="bi bi-calendar-x me-1"></i> انتهت المهلة الزمنية</span>
+                        {% else %}
+                        <span class="badge bg-secondary px-2 py-1"><i class="bi bi-x-circle me-1"></i> مغلقة</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        <div class="btn-group btn-group-sm">
+                            {% if p.status != 'ACTIVE' %}
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="period_id" value="{{ p.id }}">
+                                <input type="hidden" name="action" value="set_active">
+                                <button type="submit" class="btn btn-sm btn-success" title="فتح واستقبال الطلبات">
+                                    <i class="bi bi-play-fill me-1"></i> فتح
+                                </button>
+                            </form>
+                            {% endif %}
+
+                            {% if p.status == 'ACTIVE' %}
+                            <form method="POST" class="d-inline">
+                                {% csrf_token %}
+                                <input type="hidden" name="period_id" value="{{ p.id }}">
+                                <input type="hidden" name="action" value="set_paused">
+                                <button type="submit" class="btn btn-sm btn-outline-warning" title="إيقاف مؤقت للاستقبال">
+                                    <i class="bi bi-pause-fill"></i> إيقاف مؤقت
+                                </button>
+                            </form>
+                            {% endif %}
+
+                            {% if p.status != 'CLOSED' %}
+                            <form method="POST" class="d-inline ms-1">
+                                {% csrf_token %}
+                                <input type="hidden" name="period_id" value="{{ p.id }}">
+                                <input type="hidden" name="action" value="set_closed">
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="إغلاق الفترة نهائياً">
+                                    <i class="bi bi-lock-fill"></i> إغلاق
+                                </button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center text-muted py-4">
+                        لا توجد فترات تقديم مخصصة مسجلة حالياً. يمكنك إنشاء فترة تقديم في أي وقت بالضغط على الزر أعلاه.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Modal إنشاء فترة تقديم جديدة -->
+<div class="modal fade" id="createPeriodModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content text-start">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-calendar-plus me-2"></i> إنشاء وفتح فترة تقديم سكنية جديدة</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_period">
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">العام السكني المرتبط</label>
+                            <select name="academic_year_id" class="form-select" required>
+                                {% for y in years %}
+                                <option value="{{ y.id }}" {% if y.id == current_year.id %}selected{% endif %}>{{ y.name }} ({{ y.get_status_display }})</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">الفرع المستهدف</label>
+                            <select name="branch_id" class="form-select">
+                                <option value="">كافة الفروع النشطة</option>
+                                {% for b in branches %}
+                                <option value="{{ b.id }}">{{ b.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-md-8">
+                            <label class="form-label small fw-bold">مسمى وعنوان فترة التقديم</label>
+                            <input type="text" name="title" class="form-control" placeholder="مثال: تقديم الطلاب المستجدين - الدفعة الأولى" required>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">الفئة المستهدفة</label>
+                            <select name="target_audience" class="form-select" required>
+                                <option value="FRESHMEN">الطلاب المستجدين</option>
+                                <option value="RENEWAL">تجديد الطلاب القدامى</option>
+                                <option value="HOSTING">استضافة طرف ثالث</option>
+                                <option value="ALL">كافة الطلاب</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">تاريخ بداية استقبال الطلبات</label>
+                            <input type="date" name="start_date" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">تاريخ نهاية استقبال الطلبات</label>
+                            <input type="date" name="end_date" class="form-control" required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">الحد الأقصى لعدد الطلبات (اختياري)</label>
+                            <input type="number" name="max_applications" class="form-control" placeholder="اتركه فارغاً إذا كان بدون حد أقصى">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">تعليمات وشروط خاصة بالفترة</label>
+                            <input type="text" name="instructions" class="form-control" placeholder="مثال: يشترط إرفاق إشعار القبول والبطاقة الشخصية">
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university btn-sm px-4">
+                        <i class="bi bi-check2-circle me-1"></i> إنشاء وفتح فترة التقديم
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

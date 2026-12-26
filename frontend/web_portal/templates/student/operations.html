@@ -1,0 +1,141 @@
+{% extends 'base/base.html' %}
+
+{% block title %}خدمات الإقامة - بوابة الطالب{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-4">
+    <h4 class="page-title"><i class="bi bi-grid-fill text-success"></i> خدمات الإقامة</h4>
+    {% if p.residency %}
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="badge bg-light text-dark border px-3 py-2"><i class="bi bi-building text-success me-1"></i> {{ p.residency.building_name }}</span>
+        <span class="badge bg-success-subtle text-success border px-3 py-2"><i class="bi bi-door-open me-1"></i> غرفة {{ p.residency.room_number }} • سرير {{ p.residency.bed_number }}</span>
+    </div>
+    {% endif %}
+</div>
+
+{% if p.residency and p.journey.is_pending_checkin %}
+<div class="card-custom p-4 p-sm-5 text-center border-top border-4 border-warning">
+    <i class="bi bi-key-fill fs-1 text-warning d-block mb-2"></i>
+    <h5 class="fw-bold mb-2">إقامتك قيد التفعيل — بانتظار استلام المفتاح</h5>
+    <p class="text-muted small mb-3">تم تخصيص سريرك في <strong>{{ p.residency.building_name }} — غرفة {{ p.residency.room_number }} • سرير {{ p.residency.bed_number }}</strong>. تُفعّل طلبات الإجازات والنقل فور توقيع محضر الاستلام عند مشرف المبنى.</p>
+    <a href="{% url 'student_housing_card' %}" class="btn btn-university btn-sm">معاينة بطاقة السكن</a>
+</div>
+{% elif p.residency %}
+<div class="row g-3">
+    <div class="col-12 col-sm-6 col-lg-4">
+        <a href="{% url 'student_housing_card' %}" class="card-custom p-3 mb-0 h-100 d-flex align-items-center justify-content-between text-decoration-none text-dark border-start border-4 border-success">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-icon-box bg-success-subtle text-success"><i class="bi bi-person-vcard-fill"></i></div>
+                <h6 class="fw-bold mb-0">بطاقة السكن</h6>
+            </div>
+            <i class="bi bi-chevron-left text-muted"></i>
+        </a>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <a href="{% url 'student_card_loss' %}" class="card-custom p-3 mb-0 h-100 d-flex align-items-center justify-content-between text-decoration-none text-dark border-start border-4 border-danger">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-icon-box bg-danger-subtle text-danger"><i class="bi bi-exclamation-diamond-fill"></i></div>
+                <h6 class="fw-bold mb-0">بلاغ فقد البطاقة</h6>
+            </div>
+            <i class="bi bi-chevron-left text-muted"></i>
+        </a>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <a href="{% url 'student_leaves' %}" class="card-custom p-3 mb-0 h-100 d-flex align-items-center justify-content-between text-decoration-none text-dark border-start border-4 border-primary">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-icon-box bg-primary-subtle text-primary"><i class="bi bi-luggage-fill"></i></div>
+                <div>
+                    <h6 class="fw-bold mb-0">طلب إجازة</h6>
+                    {% if p.leaves %}<small class="text-muted">{{ p.leaves|length }} مسجل</small>{% endif %}
+                </div>
+            </div>
+            <i class="bi bi-chevron-left text-muted"></i>
+        </a>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <a href="{% url 'student_late_permits' %}" class="card-custom p-3 mb-0 h-100 d-flex align-items-center justify-content-between text-decoration-none text-dark border-start border-4 border-warning">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-icon-box bg-warning-subtle text-warning"><i class="bi bi-clock-fill"></i></div>
+                <div>
+                    <h6 class="fw-bold mb-0">تصريح تأخر</h6>
+                    {% if p.late_permits %}<small class="text-muted">{{ p.late_permits|length }} مسجل</small>{% endif %}
+                </div>
+            </div>
+            <i class="bi bi-chevron-left text-muted"></i>
+        </a>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <a href="{% url 'student_personal_items' %}" class="card-custom p-3 mb-0 h-100 d-flex align-items-center justify-content-between text-decoration-none text-dark border-start border-4 border-info">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-icon-box bg-info-subtle text-info"><i class="bi bi-laptop-fill"></i></div>
+                <div>
+                    <h6 class="fw-bold mb-0">الأغراض الشخصية</h6>
+                    {% if p.personal_items %}<small class="text-muted">{{ p.personal_items|length }} مسجل</small>{% endif %}
+                </div>
+            </div>
+            <i class="bi bi-chevron-left text-muted"></i>
+        </a>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <a href="{% url 'student_hosting' %}" class="card-custom p-3 mb-0 h-100 d-flex align-items-center justify-content-between text-decoration-none text-dark border-start border-4 border-success">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-icon-box bg-success-subtle text-success"><i class="bi bi-people-fill"></i></div>
+                <h6 class="fw-bold mb-0">استضافة ضيف</h6>
+            </div>
+            <i class="bi bi-chevron-left text-muted"></i>
+        </a>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <a href="{% url 'student_transfers' %}" class="card-custom p-3 mb-0 h-100 d-flex align-items-center justify-content-between text-decoration-none text-dark border-start border-4 border-primary">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-icon-box bg-primary-subtle text-primary"><i class="bi bi-arrow-left-right"></i></div>
+                <h6 class="fw-bold mb-0">نقل غرفة</h6>
+            </div>
+            <i class="bi bi-chevron-left text-muted"></i>
+        </a>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <a href="{% url 'student_custody_clearance' %}" class="card-custom p-3 mb-0 h-100 d-flex align-items-center justify-content-between text-decoration-none text-dark border-start border-4 border-secondary">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-icon-box bg-secondary-subtle text-secondary"><i class="bi bi-box-seam-fill"></i></div>
+                <h6 class="fw-bold mb-0">عهد الغرفة</h6>
+            </div>
+            <i class="bi bi-chevron-left text-muted"></i>
+        </a>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <a href="{% url 'student_eviction' %}" class="card-custom p-3 mb-0 h-100 d-flex align-items-center justify-content-between text-decoration-none text-dark border-start border-4 border-danger">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-icon-box bg-danger-subtle text-danger"><i class="bi bi-box-arrow-left"></i></div>
+                <h6 class="fw-bold mb-0">طلب إخلاء طرف</h6>
+            </div>
+            <i class="bi bi-chevron-left text-muted"></i>
+        </a>
+    </div>
+
+    <div class="col-12 col-sm-6 col-lg-4">
+        <a href="{% url 'student_attendance_certificates' %}" class="card-custom p-3 mb-0 h-100 d-flex align-items-center justify-content-between text-decoration-none text-dark border-start border-4 border-warning">
+            <div class="d-flex align-items-center gap-3">
+                <div class="kpi-icon-box bg-warning-subtle text-warning"><i class="bi bi-award-fill"></i></div>
+                <h6 class="fw-bold mb-0">التحضير والإفادات</h6>
+            </div>
+            <i class="bi bi-chevron-left text-muted"></i>
+        </a>
+    </div>
+</div>
+{% else %}
+<div class="card-custom p-5 text-center">
+    <i class="bi bi-house-lock fs-1 text-muted d-block mb-2"></i>
+    <h5 class="fw-bold mb-3">تتاح خدمات الإقامة بعد القبول النهائي وتخصيص السرير</h5>
+    <a href="{% url 'student_portal_dashboard' %}" class="btn btn-university btn-sm">مسار الطلب</a>
+</div>
+{% endif %}
+{% endblock %}

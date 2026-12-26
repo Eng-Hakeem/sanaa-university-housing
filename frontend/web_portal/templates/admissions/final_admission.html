@@ -1,0 +1,116 @@
+{% extends 'base/base.html' %}
+
+{% block title %}إصدار القبول النهائي - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-patch-check-fill text-success"></i> إصدار القبول النهائي</h4>
+    </div>
+    <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+        جاهز للاعتماد: {{ ready_apps|length }}
+    </span>
+</div>
+
+<div class="row g-2 g-sm-3 mb-3">
+    <div class="col-6 col-md-4">
+        <div class="card-custom mb-0 p-3 text-center border-start border-4 border-success">
+            <div class="text-muted small fw-bold">جاهز للقبول النهائي</div>
+            <h4 class="fw-bold text-success mt-1 mb-0">{{ ready_apps|length }}</h4>
+        </div>
+    </div>
+    <div class="col-6 col-md-4">
+        <div class="card-custom mb-0 p-3 text-center border-start border-4 border-warning">
+            <div class="text-muted small fw-bold">بانتظار استكمال شرط</div>
+            <h4 class="fw-bold text-warning mt-1 mb-0">{{ waiting_apps|length }}</h4>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card-custom mb-0 p-3 text-center border-start border-4 border-primary">
+            <div class="text-muted small fw-bold">معتمد نهائياً</div>
+            <h4 class="fw-bold text-primary mt-1 mb-0">{{ finalized_apps|length }}</h4>
+        </div>
+    </div>
+</div>
+
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h5><i class="bi bi-check2-all"></i> الطلبات المستوفية لشروط القبول النهائي</h5>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>رقم الطلب</th>
+                    <th>الطالب</th>
+                    <th>الفحص الطبي</th>
+                    <th>الموافقة الأمنية</th>
+                    <th>حافظة سار</th>
+                    <th class="text-center">اعتماد</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in ready_apps %}
+                <tr>
+                    <td><code class="fw-bold">{{ app.application_number }}</code></td>
+                    <td>
+                        <div class="fw-bold">{{ app.student_name }}</div>
+                        <div class="small text-muted"><code>{{ app.student_university_id }}</code> — {{ app.college }}</div>
+                    </td>
+                    <td><span class="badge bg-success-subtle text-success">لائق طبياً</span></td>
+                    <td><span class="badge bg-success-subtle text-success">موافق أمنياً</span></td>
+                    <td><span class="badge bg-success-subtle text-success">مدفوعة</span></td>
+                    <td class="text-center text-nowrap">
+                        <div class="d-flex justify-content-center gap-1 flex-wrap">
+                            <form method="POST" action="{% url 'issue_final_admission' app.id %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-university">
+                                    <i class="bi bi-patch-check"></i> اعتماد القبول النهائي
+                                </button>
+                            </form>
+                            <a href="{% url 'application_detail' app.id %}" class="btn btn-sm btn-outline-secondary">ملف</a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="6" class="text-center py-4 text-muted">لا توجد طلبات جاهزة للاعتماد النهائي حالياً.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if waiting_apps %}
+<div class="card-custom">
+    <div class="card-header-custom">
+        <h6><i class="bi bi-hourglass-split text-warning me-1"></i> طلبات في مرحلة استكمال الشروط ({{ waiting_apps|length }})</h6>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>رقم الطلب</th>
+                    <th>الطالب</th>
+                    <th>الحالة الحالية</th>
+                    <th class="text-center">متابعة</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in waiting_apps %}
+                <tr>
+                    <td><code>{{ app.application_number }}</code></td>
+                    <td class="fw-semibold">{{ app.student_name }}</td>
+                    <td><span class="badge bg-warning-subtle text-dark">{{ app.get_status_display }}</span></td>
+                    <td class="text-center">
+                        <a href="{% url 'application_detail' app.id %}" class="btn btn-sm btn-outline-secondary">عرض</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

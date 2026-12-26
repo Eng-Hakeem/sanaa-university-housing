@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تسجيل الدخول - منصة إدارة السكن الجامعي (جامعة صنعاء)</title>
+    
+    <link rel="stylesheet" href="/static/vendor/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="/static/vendor/icons/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="/static/vendor/css/cairo.css">
+    
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: linear-gradient(135deg, #063822 0%, #0D5C3A 50%, #041B10 100%);
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .login-card {
+            background: #fff;
+            border-radius: 24px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            width: 100%;
+            max-width: 460px;
+            overflow: hidden;
+            border: 2px solid #E5A910;
+        }
+
+        .login-header {
+            background: linear-gradient(180deg, #063822 0%, #0D5C3A 100%);
+            padding: 32px 24px;
+            text-align: center;
+            color: #fff;
+            position: relative;
+        }
+
+        .login-header img {
+            width: 88px;
+            height: 88px;
+            background-color: #fff;
+            border-radius: 50%;
+            padding: 6px;
+            border: 3px solid #E5A910;
+            box-shadow: 0 0 20px rgba(229,169,16,0.5);
+            margin-bottom: 12px;
+            object-fit: contain;
+        }
+
+        .login-body {
+            padding: 28px 26px;
+        }
+
+        @media (max-width: 480px) {
+            body {
+                padding: 12px;
+            }
+            .login-card {
+                border-radius: 18px;
+            }
+            .login-header {
+                padding: 22px 16px;
+            }
+            .login-header img {
+                width: 70px;
+                height: 70px;
+                margin-bottom: 8px;
+            }
+            .login-header h4 {
+                font-size: 1.2rem;
+            }
+            .login-body {
+                padding: 20px 16px;
+            }
+            .form-control {
+                font-size: 16px;
+                padding: 10px 14px;
+            }
+        }
+
+        .form-control {
+            border-radius: 12px;
+            padding: 12px 16px;
+            border: 1px solid #CBD5E1;
+            font-size: 14px;
+        }
+
+        .form-control:focus {
+            border-color: #0D5C3A;
+            box-shadow: 0 0 0 3px rgba(13,92,58,0.15);
+        }
+
+        .btn-login {
+            background-color: #0D5C3A;
+            color: #fff;
+            font-weight: 700;
+            border-radius: 12px;
+            padding: 12px;
+            font-size: 15px;
+            border: none;
+            width: 100%;
+            transition: all 0.2s;
+        }
+
+        .btn-login:hover {
+            background-color: #063822;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="login-card">
+        <div class="login-header">
+            <img src="/static/images/sanaa_university_logo.png" alt="شعار جامعة صنعاء">
+            <h4 class="fw-bold mb-1">جامعة صنعاء</h4>
+            <div class="text-warning fw-bold small">السكن الجامعي</div>
+        </div>
+
+        <div class="login-body">
+            <h5 class="fw-bold text-success mb-3 text-center">تسجيل الدخول</h5>
+
+            {% if messages %}
+                {% for msg in messages %}
+                <div class="alert alert-{% if msg.tags == 'success' %}success{% elif msg.tags == 'info' %}info{% else %}danger{% endif %} py-2 small" role="alert">
+                    <i class="bi {% if msg.tags == 'success' %}bi-check-circle-fill{% else %}bi-exclamation-triangle{% endif %} me-1"></i> {{ msg }}
+                </div>
+                {% endfor %}
+            {% endif %}
+
+            <form method="POST">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label fw-bold small">الرقم الجامعي / اسم المستخدم</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="bi bi-person text-success"></i></span>
+                        <input type="text" name="username" class="form-control" placeholder="الرقم الجامعي أو اسم المستخدم" autocomplete="username" required>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-bold small" for="loginPasswordInput">كلمة المرور</label>
+                    <div class="input-group">
+                        <span class="input-group-text bg-light"><i class="bi bi-lock text-success"></i></span>
+                        <input type="password" name="password" id="loginPasswordInput" class="form-control" placeholder="••••••••" autocomplete="current-password" required>
+                        <button type="button" class="btn btn-outline-secondary" onclick="toggleLoginPassword(this)" aria-label="إظهار أو إخفاء كلمة المرور" title="إظهار / إخفاء كلمة المرور">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end mb-3 small">
+                    <button type="button" class="btn btn-link btn-sm text-success fw-bold p-0 text-decoration-none" data-bs-toggle="modal" data-bs-target="#forgotPasswordModal">
+                        نسيت كلمة المرور؟
+                    </button>
+                </div>
+
+                <button type="submit" class="btn btn-login" id="loginSubmitBtn">
+                    <i class="bi bi-box-arrow-in-left me-2"></i> دخول
+                </button>
+
+                <div class="text-center mt-3">
+                    <a href="{% url 'register_student_saar' %}" class="btn btn-outline-success w-100 fw-bold" style="border-radius: 12px; padding: 11px;">
+                        <i class="bi bi-person-plus-fill me-1"></i> طالب جديد؟ إنشاء حساب وتقديم طلب
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- نافذة طلب تغيير كلمة المرور الرسمية الموجهة لشؤون الطلاب / مدير الإسكان / مدير الفرع -->
+    <div class="modal fade" id="forgotPasswordModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow" style="border-radius: 16px;">
+                <div class="modal-header text-white" style="background: #0D5C3A;">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-key-fill me-1"></i> طلب تغيير كلمة المرور (عند النسيان)</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <ul class="nav nav-pills nav-fill small mb-3 bg-light p-1 rounded-3" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active py-1 fw-bold" data-bs-toggle="pill" data-bs-target="#tabSendPwdReq" type="button" role="tab">
+                                <i class="bi bi-send"></i> إرسال طلب تغيير
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link py-1 fw-bold" data-bs-toggle="pill" data-bs-target="#tabCheckPwdReq" type="button" role="tab">
+                                <i class="bi bi-bell"></i> متابعة الإشعار وحالة الطلب
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="tabSendPwdReq" role="tabpanel">
+                            <form method="POST" id="forgotPasswordForm">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="forgot_password">
+                                <p class="text-muted small mb-2">
+                                    أدخل رقمك الجامعي ورقم هاتفك لإرسال طلب استعادة كلمة المرور.<code class="fw-bold text-dark">123456</code> وإرسال إشعار لك.
+                                </p>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">توجيه رسالة الطلب إلى <span class="text-danger">*</span></label>
+                                    <select name="target_authority" class="form-select form-select-sm" required>
+                                        <option value="ALL" selected>جميع الجهات المخولة (شؤون الطلاب + مدير الإسكان + مدير الفرع)</option>
+                                        <option value="STUDENT_AFFAIRS">نيابة شؤون الطلاب</option>
+                                        <option value="HOUSING_DIRECTOR">مدير عام الإسكان</option>
+                                        <option value="BRANCH_DIRECTOR">مدير فرع السكن</option>
+                                    </select>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">الرقم الجامعي للطالب <span class="text-danger">*</span></label>
+                                    <input type="text" name="identifier" class="form-control form-control-sm" placeholder="مثال: 202610001" required>
+                                </div>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">رقم الهاتف المسجل للتواصل <span class="text-danger">*</span></label>
+                                    <input type="tel" name="phone" class="form-control form-control-sm" placeholder="77XXXXXXX" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">ملاحظة إضافية في الرسالة (اختياري)</label>
+                                    <input type="text" name="note" class="form-control form-control-sm" placeholder="مثال: نسيت كلمة المرور وأرجو إعادة تعيينها للافتراضية">
+                                </div>
+                                <div class="d-flex justify-content-end gap-2">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                                    <button type="submit" class="btn btn-sm text-white fw-bold px-3" style="background: #0D5C3A;">
+                                        <i class="bi bi-send-check me-1"></i> إرسال رسالة الطلب
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="tab-pane fade" id="tabCheckPwdReq" role="tabpanel">
+                            <form method="POST" id="checkPasswordStatusForm">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="check_reset_status">
+                                <p class="text-muted small mb-2">
+                                    استعلم عن حالة طلبك لمعرفة ما إذا تم تغيير كلمة مرورك إلى <code class="fw-bold text-dark">123456</code> وعرض الإشعار المرسل إليك:
+                                </p>
+                                <div class="mb-2">
+                                    <label class="form-label small fw-bold">الرقم الجامعي <span class="text-danger">*</span></label>
+                                    <input type="text" name="identifier" class="form-control form-control-sm" placeholder="202610001" required>
+                                </div>
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold">رقم الهاتف المسجل <span class="text-danger">*</span></label>
+                                    <input type="tel" name="phone" class="form-control form-control-sm" placeholder="77XXXXXXX" required>
+                                </div>
+                                <div class="d-flex justify-content-end gap-2">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إغلاق</button>
+                                    <button type="submit" class="btn btn-sm btn-warning text-dark fw-bold px-3">
+                                        <i class="bi bi-bell-fill me-1"></i> فحص الإشعار وحالة الطلب
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة إنشاء حساب طالب جديد وتقديم طلب تسكين -->
+    <div class="modal fade" id="registerStudentModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow" style="border-radius: 16px;">
+                <div class="modal-header text-white" style="background: #0D5C3A;">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-person-plus-fill me-1"></i> إنشاء حساب طالب جديد وتقديم طلب تسكين</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="إغلاق"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <form method="POST" id="registerStudentForm">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="register_student">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">الرقم الجامعي <span class="text-danger">*</span></label>
+                            <input type="text" name="username" class="form-control" placeholder="مثال: 202610099" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">الاسم الكامل <span class="text-danger">*</span></label>
+                            <input type="text" name="full_name" class="form-control" placeholder="الاسم الرباعي" required>
+                        </div>
+                        <div class="row g-2 mb-3">
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">رقم الهاتف <span class="text-danger">*</span></label>
+                                <input type="text" name="phone" class="form-control" placeholder="77xxxxxxx" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small fw-bold">الفرع / نوع السكن <span class="text-danger">*</span></label>
+                                <select name="branch" class="form-select" required>
+                                    <option value="سكن الطلاب">سكن الطلاب</option>
+                                    <option value="سكن الطالبات">سكن الطالبات</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">الكلية والتخصص <span class="text-danger">*</span></label>
+                            <input type="text" name="college" class="form-control" placeholder="مثال: الهندسة - علوم حاسوب" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">كلمة المرور <span class="text-danger">*</span></label>
+                            <input type="password" name="password" class="form-control" placeholder="6 خانات على الأقل" minlength="6" required>
+                        </div>
+                        <button type="submit" class="btn btn-success w-100 fw-bold py-2" style="border-radius: 10px;">
+                            <i class="bi bi-check-circle me-1"></i> إنشاء الحساب وتقديم الطلب والدخول
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/vendor/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function toggleLoginPassword(btn) {
+            var inp = document.getElementById('loginPasswordInput');
+            var icon = btn.querySelector('i');
+            if (!inp) return;
+            if (inp.type === 'password') {
+                inp.type = 'text';
+                icon.className = 'bi bi-eye-slash';
+            } else {
+                inp.type = 'password';
+                icon.className = 'bi bi-eye';
+            }
+        }
+        document.querySelector('form:not(#forgotPasswordForm):not(#checkPasswordStatusForm)').addEventListener('submit', function () {
+            var btn = document.getElementById('loginSubmitBtn');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span> جاري التحقق والدخول...';
+            }
+        });
+    </script>
+</body>
+</html>

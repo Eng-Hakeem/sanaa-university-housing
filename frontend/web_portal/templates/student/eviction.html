@@ -1,0 +1,79 @@
+{% extends 'base/base.html' %}
+
+{% block title %}طلب إخلاء طرف - بوابة الطالب{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <h4 class="page-title"><i class="bi bi-box-arrow-left text-danger"></i> طلب إخلاء طرف</h4>
+    <a href="{% url 'student_custody_clearance' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-box-seam"></i> عهد الغرفة
+    </a>
+</div>
+
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        {% if p.eviction_readiness %}
+        <div class="card-custom p-3 p-sm-4 mb-3 border-start border-4 border-success">
+            <h6 class="fw-bold text-success mb-3"><i class="bi bi-clipboard2-check me-1"></i> جاهزية براءة الذمة</h6>
+            <div class="row g-2 small">
+                <div class="col-12 col-sm-6">
+                    <div class="p-3 bg-light rounded-3 border">
+                        الغرامات:
+                        <strong class="{% if p.eviction_readiness.fines_clear %}text-success{% else %}text-danger{% endif %} d-block mt-1">
+                            {% if p.eviction_readiness.fines_clear %}مستوفاة بالكامل{% else %}{{ p.eviction_readiness.unsettled_fines_count }} غرامة غير مسواة{% endif %}
+                        </strong>
+                    </div>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <div class="p-3 bg-light rounded-3 border">
+                        جرد العهد:
+                        <strong class="{% if p.eviction_readiness.custody_clear %}text-success{% else %}text-warning text-dark{% endif %} d-block mt-1">
+                            {% if p.eviction_readiness.custody_clear %}مستوفى بالكامل{% else %}{{ p.eviction_readiness.unreturned_custody_count }} عهدة بانتظار الجرد{% endif %}
+                        </strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if p.residency %}
+        <div class="card-custom">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-send"></i> تقديم طلب إخلاء طرف</h5>
+            </div>
+            <div class="p-3 p-sm-4">
+                <form method="POST">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="request_eviction">
+                    <div class="row g-3">
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-bold">نوع الإخلاء</label>
+                            <select name="eviction_type" class="form-select">
+                                <option value="END_OF_YEAR">نهاية العام الدراسي</option>
+                                <option value="VOLUNTARY">إخلاء طوعي</option>
+                                <option value="GRADUATION">تخرج</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-sm-6">
+                            <label class="form-label small fw-bold">تاريخ الإخلاء المتوقع <span class="text-danger">*</span></label>
+                            <input type="date" name="expected_date" class="form-control" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-bold">السبب / ملاحظات لمشرف المبنى</label>
+                            <textarea name="reason" class="form-control" rows="2" required placeholder="اذكر سبب الإخلاء..."></textarea>
+                        </div>
+                        <div class="col-12">
+                            <button type="submit" class="btn btn-danger w-100">
+                                <i class="bi bi-box-arrow-left"></i> إرسال طلب إخلاء الطرف وجدولة الجرد
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% else %}
+        <div class="card-custom p-5 text-center text-muted">تتاح هذه الخدمة للطلاب المسكنين فقط.</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

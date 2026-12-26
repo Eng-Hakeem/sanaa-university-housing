@@ -1,0 +1,132 @@
+{% extends 'base/base.html' %}
+
+{% block title %}المباني والطوابق - جامعة صنعاء{% endblock %}
+
+{% block content %}
+<div class="page-header-bar">
+    <div>
+        <h4 class="page-title"><i class="bi bi-buildings-fill text-success"></i> المباني والطوابق</h4>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'rooms_beds_list' %}" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-door-open"></i> الغرف والأسرة
+        </a>
+        {% if can_edit_facilities %}
+        <button class="btn btn-university btn-sm" data-bs-toggle="modal" data-bs-target="#createBuildingModal">
+            <i class="bi bi-building-add"></i> إضافة مبنى
+        </button>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card-custom p-3 mb-3">
+    <form method="GET" class="row g-2 align-items-center">
+        <div class="col-12 col-sm-8 col-md-4">
+            <select name="branch" class="form-select form-select-sm">
+                <option value="">جميع الفروع</option>
+                {% for br in branches %}
+                <option value="{{ br.id }}" {% if selected_branch == br.id|stringformat:"s" %}selected{% endif %}>{{ br.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-sm-4 col-md-2">
+            <button type="submit" class="btn btn-outline-success btn-sm w-100"><i class="bi bi-funnel"></i> تصفية</button>
+        </div>
+    </form>
+</div>
+
+<div class="row g-3">
+    {% for b in buildings %}
+    <div class="col-12 col-md-6 col-xl-4">
+        <div class="card-custom mb-0 h-100 p-3 p-sm-4">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <div class="kpi-icon-box bg-success-subtle text-success">
+                        <i class="bi bi-building"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h6 class="fw-bold mb-1 text-truncate">{{ b.name }}</h6>
+                        <code class="small text-muted">{{ b.code }}</code>
+                    </div>
+                </div>
+                <span class="badge bg-secondary">{{ b.branch.name }}</span>
+            </div>
+
+            <div class="small text-muted mb-3">
+                <i class="bi bi-person-badge text-success me-1"></i>
+                المشرف: <strong class="text-dark">{{ b.supervisor.get_full_name|default:"غير معين" }}</strong>
+            </div>
+
+            <div class="row g-2 text-center bg-light rounded-3 p-2 border mb-3">
+                <div class="col-6 border-end">
+                    <div class="text-muted" style="font-size: 11px;">عدد الطوابق</div>
+                    <div class="fw-bold">{{ b.floors_count|default:4 }}</div>
+                </div>
+                <div class="col-6">
+                    <div class="text-muted" style="font-size: 11px;">عدد الغرف</div>
+                    <div class="fw-bold text-success">{{ b.rooms.all|length }}</div>
+                </div>
+            </div>
+
+            <a href="{% url 'rooms_beds_list' %}?branch={{ b.branch.id }}" class="btn btn-sm btn-outline-success w-100">
+                <i class="bi bi-door-open"></i> عرض الغرف والأسرة
+            </a>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="card-custom p-5 text-center text-muted">لا توجد مبانٍ ضمن نطاقك الحالي.</div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if can_edit_facilities %}
+<div class="modal fade" id="createBuildingModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <form method="POST">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_building">
+                <div class="modal-header bg-success text-white">
+                    <h6 class="modal-title fw-bold">إضافة مبنى سكني</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">الفرع</label>
+                        <select name="branch_id" class="form-select" required>
+                            {% for br in branches %}<option value="{{ br.id }}">{{ br.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-bold">اسم المبنى</label>
+                        <input type="text" name="name" class="form-control" placeholder="مثال: مبنى الفاروق" required>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">الرمز</label>
+                            <input type="text" name="code" class="form-control" placeholder="BLD-M3" required>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-bold">الطوابق</label>
+                            <input type="number" name="floors_count" class="form-control" value="4" min="1" max="15" required>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-bold">مشرف المبنى</label>
+                        <select name="supervisor_id" class="form-select">
+                            <option value="">-- اختياري --</option>
+                            {% for s in supervisors %}<option value="{{ s.id }}">{{ s.get_full_name|default:s.username }}</option>{% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-university btn-sm">حفظ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
