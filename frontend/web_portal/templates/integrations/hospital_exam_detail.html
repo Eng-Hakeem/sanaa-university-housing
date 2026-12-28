@@ -1,0 +1,135 @@
+{% extends 'base/base.html' %}
+
+{% block title %}إدخال نتيجة الفحص الطبي — {{ application.student_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-3">
+    <div>
+        <h4 class="page-title">
+            <i class="bi bi-clipboard2-pulse-fill text-success"></i> نموذج الفحص الطبي السكني
+        </h4>
+        <p class="page-subtitle mb-0">مستشفى الكويت الجامعي — إدخال قرار اللياقة الطبية للطالب المحال من لجنة القبول</p>
+    </div>
+    <a href="{% url 'hospital_portal' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-right"></i> العودة لقائمة المحالين
+    </a>
+</div>
+
+<div class="row g-3">
+    <!-- بطاقة بيانات المرشح المحال -->
+    <div class="col-12 col-lg-5">
+        <div class="card-custom p-3 p-sm-4 h-100 mb-0">
+            <div class="d-flex justify-content-between align-items-start mb-3 pb-2 border-bottom">
+                <div>
+                    <h5 class="fw-bold mb-1">
+                        {{ application.student_name }}
+                        {% if application.student.is_female %}
+                        <span class="badge bg-danger-subtle text-danger fs-6">طالبة</span>
+                        {% endif %}
+                    </h5>
+                    <span class="small text-muted">طلب رقم: <code>{{ application.application_number }}</code></span>
+                </div>
+                <span class="badge bg-success-subtle text-success border">{{ application.branch.name }}</span>
+            </div>
+
+            <ul class="su-data-list">
+                <li class="su-data-row">
+                    <span class="su-data-label">الاسم الكامل</span>
+                    <span class="su-data-value">{{ application.student_name }}</span>
+                </li>
+                <li class="su-data-row">
+                    <span class="su-data-label">الرقم الجامعي</span>
+                    <span class="su-data-value"><code>{{ application.student_university_id }}</code></span>
+                </li>
+                <li class="su-data-row">
+                    <span class="su-data-label">الرقم الوطني</span>
+                    <span class="su-data-value">{{ application.student.national_id|default:"—" }}</span>
+                </li>
+                <li class="su-data-row">
+                    <span class="su-data-label">الكلية والتخصص</span>
+                    <span class="su-data-value">{{ application.college }} — {{ application.major }}</span>
+                </li>
+                <li class="su-data-row">
+                    <span class="su-data-label">المحافظة</span>
+                    <span class="su-data-value">{{ application.governorate }}</span>
+                </li>
+                <li class="su-data-row">
+                    <span class="su-data-label">فصيلة الدم</span>
+                    <span class="su-data-value"><span class="badge bg-danger-subtle text-danger border">{{ application.blood_type }}</span></span>
+                </li>
+                {% if application.student.special_needs_notes %}
+                <li class="su-data-row">
+                    <span class="su-data-label">إفادة الطالب الصحية</span>
+                    <span class="su-data-value text-primary">{{ application.student.special_needs_notes }}</span>
+                </li>
+                {% endif %}
+            </ul>
+        </div>
+    </div>
+
+    <!-- نموذج إدخال قرار الطبيب المختص -->
+    <div class="col-12 col-lg-7">
+        <div class="card-custom p-3 p-sm-4 mb-0">
+            <h6 class="fw-bold text-success border-bottom pb-2 mb-3">
+                <i class="bi bi-check2-square me-1"></i> تسجيل قرار اللياقة الطبية الرسمي
+            </h6>
+
+            <form method="POST">
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-12 col-md-7">
+                        <label class="form-label small fw-bold">قرار اللياقة الطبية للسكن الجماعي <span class="text-danger">*</span></label>
+                        <select name="status" id="medDecisionSelect" class="form-select" required onchange="toggleDirectiveBox()">
+                            <option value="FIT" {% if existing_exam and existing_exam.status == 'FIT' %}selected{% endif %}>لائق طبياً للسكن الجماعي</option>
+                            <option value="FIT_CONDITIONAL" {% if existing_exam and existing_exam.status == 'FIT_CONDITIONAL' %}selected{% endif %}>لائق بشروط ومراعاة مكانية (طابق أرضي / خاص)</option>
+                            <option value="NEEDS_REVIEW" {% if existing_exam and existing_exam.status == 'NEEDS_REVIEW' %}selected{% endif %}>يحتاج مراجعة وفحوصات مخبرية إضافية</option>
+                            <option value="UNFIT" {% if existing_exam and existing_exam.status == 'UNFIT' %}selected{% endif %}>غير لائق طبياً للسكن الجماعي</option>
+                        </select>
+                    </div>
+
+                    <div class="col-12 col-md-5">
+                        <label class="form-label small fw-bold">الجهة الطبية الفاحصة</label>
+                        <input type="text" name="hospital_name" class="form-control" value="{{ existing_exam.hospital_name|default:'مستشفى الكويت الجامعي' }}">
+                    </div>
+
+                    <div class="col-12 {% if not existing_exam or existing_exam.status != 'FIT_CONDITIONAL' %}d-none{% endif %}" id="directiveWrapper">
+                        <label class="form-label small fw-bold text-primary">
+                            <i class="bi bi-building-add"></i> التوجيه المكاني لوحدة التسكين (يظهر عند تخصيص الغرفة دون كشف التشخيص)
+                        </label>
+                        <input type="text" name="accommodation_directive" class="form-control" value="{{ existing_exam.accommodation_directive|default:'' }}" placeholder="مثال: يخصص له سرير في الطابق الأرضي قرب الخدمات">
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">
+                            <i class="bi bi-shield-lock-fill text-danger"></i> ملاحظات سريرية وتشخيصية سرية (محجوبة تماماً داخل المستشفى ولا تظهر لموظفي السكن)
+                        </label>
+                        <textarea name="confidential_clinical_notes" class="form-control" rows="2" placeholder="التفاصيل الطبية الخاصة بالمريض (تخزن بمعزل عن موظفي الإسكان)...">{{ existing_exam.confidential_clinical_notes|default:'' }}</textarea>
+                    </div>
+
+                    <div class="col-12">
+                        <label class="form-label small fw-bold">ملاحظة إدارية عامة لملف القبول (اختياري)</label>
+                        <input type="text" name="notes" class="form-control" value="{{ existing_exam.notes|default:'تم إجراء الكشف السريري والمخبري اللازم.' }}">
+                    </div>
+
+                    <div class="col-12 d-flex justify-content-end gap-2 pt-2 border-top">
+                        <a href="{% url 'hospital_portal' %}" class="btn btn-outline-secondary">إلغاء</a>
+                        <button type="submit" class="btn btn-university px-4">
+                            <i class="bi bi-check2-circle"></i> حفظ النتيجة وإحالة للمرحلة التالية
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function toggleDirectiveBox() {
+    var sel = document.getElementById('medDecisionSelect');
+    var box = document.getElementById('directiveWrapper');
+    if (sel && box) {
+        box.classList.toggle('d-none', sel.value !== 'FIT_CONDITIONAL');
+    }
+}
+</script>
+{% endblock %}

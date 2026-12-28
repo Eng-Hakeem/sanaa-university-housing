@@ -31,7 +31,7 @@
             </thead>
             <tbody>
                 {% for lv in leaves %}
-                <tr>
+                <tr data-row-href="{% url 'student_full_detail' lv.student_id %}">
                     <td>
                         <div class="fw-bold">
                             {{ lv.student_name }}

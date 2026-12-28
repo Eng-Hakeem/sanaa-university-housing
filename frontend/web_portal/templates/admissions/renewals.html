@@ -71,7 +71,7 @@
             </thead>
             <tbody>
                 {% for app in renewal_apps %}
-                <tr>
+                <tr data-row-href="{% url 'student_full_detail' app.student_id %}">
                     <td><code class="fw-bold text-dark">{{ app.application_number }}</code></td>
                     <td>
                         <div class="fw-bold">{{ app.student_name }}</div>

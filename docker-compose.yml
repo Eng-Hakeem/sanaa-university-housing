@@ -1,0 +1,30 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-sanaa_housing}
+      POSTGRES_USER: ${DB_USER:-housing_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-strong_db_password_2026}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      - db
+    env_file:
+      - .env
+    environment:
+      DB_ENGINE: postgresql
+      DB_HOST: db
+      HOUSING_MEDIA_ROOT: /var/housing_storage/media
+    volumes:
+      - housing_media:/var/housing_storage/media
+    ports:
+      - "8001:8000"
+
+volumes:
+  postgres_data:
+  housing_media:

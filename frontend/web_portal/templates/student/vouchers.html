@@ -12,70 +12,72 @@
 
 {% if p.application %}
 <div class="row justify-content-center">
-    <div class="col-lg-7">
+    <div class="col-lg-8">
         {% for v in p.application.vouchers %}
-        <div class="card-custom p-4 mb-3">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 border-bottom pb-3 mb-3">
-                <div>
-                    <div class="small text-muted">رقم الحافظة في نظام سار</div>
-                    <h5 class="fw-bold font-monospace mb-0">{{ v.hafitha_number }}</h5>
-                </div>
+        <div class="card-custom mb-4">
+            <div class="card-header-custom">
+                <h5><i class="bi bi-receipt-cutoff text-success"></i> حافظة رسوم السكن الجامعي</h5>
                 <span class="badge {% if v.status == 'PAID' %}bg-success{% else %}bg-warning text-dark{% endif %} px-3 py-2">
                     {{ v.status_display }}
                 </span>
             </div>
-
-            <div class="row g-3 mb-3 small">
-                <div class="col-sm-6">
-                    <div class="p-3 bg-light rounded-3 border">
-                        <span class="text-muted d-block">المبلغ المستحق</span>
-                        <strong class="fs-5 text-success">{{ v.amount }} ر.ي</strong>
+            <div class="p-3 p-sm-4">
+                <div class="su-data-list mb-4">
+                    <div class="su-data-row">
+                        <div class="su-data-label">رقم الحافظة في سار</div>
+                        <div class="su-data-value"><code>{{ v.hafitha_number }}</code></div>
+                    </div>
+                    <div class="su-data-row">
+                        <div class="su-data-label">المبلغ المستحق</div>
+                        <div class="su-data-value text-success">{{ v.amount }} ر.ي</div>
+                    </div>
+                    <div class="su-data-row">
+                        <div class="su-data-label">انتهاء الصلاحية</div>
+                        <div class="su-data-value">{{ v.expires_at }}</div>
+                    </div>
+                    <div class="su-data-row">
+                        <div class="su-data-label">حالة الحافظة</div>
+                        <div class="su-data-value">{{ v.status_display }}</div>
                     </div>
                 </div>
-                <div class="col-sm-6">
-                    <div class="p-3 bg-light rounded-3 border">
-                        <span class="text-muted d-block">تاريخ انتهاء صلاحية الحافظة</span>
-                        <strong class="fs-6 text-dark">{{ v.expires_at }}</strong>
-                    </div>
-                </div>
-            </div>
 
-            {% if v.status != 'PAID' %}
-            <form method="POST" class="mb-3">
-                {% csrf_token %}
-                <input type="hidden" name="action" value="pay_and_sync_voucher">
-                <input type="hidden" name="hafitha_id" value="{{ v.id }}">
-                <button type="submit" class="btn btn-success w-100 fw-bold py-2">
-                    <i class="bi bi-credit-card-2-front me-1"></i> سداد الحافظة إلكترونياً ومزامنة التأكيد مع نظام سار
-                </button>
-            </form>
-
-            <div class="p-3 bg-light border rounded-3">
-                <div class="fw-bold small mb-2"><i class="bi bi-paperclip text-warning me-1"></i> إرفاق إيصال بنكي ورقي:</div>
-                <form method="POST" enctype="multipart/form-data">
+                {% if v.status != 'PAID' %}
+                <form method="POST" class="mb-3">
                     {% csrf_token %}
-                    <input type="hidden" name="action" value="upload_exception_receipt">
+                    <input type="hidden" name="action" value="pay_and_sync_voucher">
                     <input type="hidden" name="hafitha_id" value="{{ v.id }}">
-                    <div class="row g-2">
-                        <div class="col-sm-6">
-                            <input type="file" name="receipt_file" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" required>
-                        </div>
-                        <div class="col-sm-6">
-                            <input type="text" name="exception_receipt_notes" class="form-control form-control-sm" placeholder="رقم السند البنكي..." value="{{ v.exception_receipt_notes }}" required>
-                        </div>
-                        <div class="col-12">
-                            <button type="submit" class="btn btn-sm btn-gold w-100 fw-bold">إرسال الإيصال الورقي للمراجعة المالية</button>
-                        </div>
-                    </div>
+                    <button type="submit" class="btn btn-success w-100 fw-bold py-2">
+                        <i class="bi bi-credit-card-2-front me-1"></i> سداد الحافظة إلكترونياً ومزامنة التأكيد مع نظام سار
+                    </button>
                 </form>
+
+                <div class="p-3 bg-light border rounded-3">
+                    <div class="fw-bold mb-2"><i class="bi bi-paperclip text-warning me-1"></i> أو إرفاق إيصال بنكي ورقي:</div>
+                    <form method="POST" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="upload_exception_receipt">
+                        <input type="hidden" name="hafitha_id" value="{{ v.id }}">
+                        <div class="row g-2">
+                            <div class="col-sm-6">
+                                <input type="file" name="receipt_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png" required>
+                            </div>
+                            <div class="col-sm-6">
+                                <input type="text" name="exception_receipt_notes" class="form-control" placeholder="رقم السند البنكي..." value="{{ v.exception_receipt_notes }}" required>
+                            </div>
+                            <div class="col-12">
+                                <button type="submit" class="btn btn-gold w-100 fw-bold">إرسال الإيصال الورقي للمراجعة المالية</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                {% else %}
+                <div class="alert alert-success mb-0 py-3">
+                    <i class="bi bi-patch-check-fill me-1"></i>
+                    <strong>تم سداد الحافظة وتأكيدها رسمياً من نظام سار!</strong>
+                    <div class="mt-1">الرقم المرجعي لعملية السداد : <code>{{ v.saar_transaction_ref }}</code></div>
+                </div>
+                {% endif %}
             </div>
-            {% else %}
-            <div class="alert alert-success mb-0 py-3">
-                <i class="bi bi-patch-check-fill me-1"></i>
-                <strong>تم سداد الحافظة وتأكيدها رسمياً من نظام سار!</strong>
-                <div class="small mt-1">الرقم المرجعي لعملية السداد: <code class="fw-bold">{{ v.saar_transaction_ref }}</code></div>
-            </div>
-            {% endif %}
         </div>
         {% empty %}
         <div class="card-custom p-5 text-center">

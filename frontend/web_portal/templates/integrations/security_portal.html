@@ -3,391 +3,157 @@
 {% block title %}بوابة المراجعة الأمنية (الحرس الجامعي) - سكن جامعة صنعاء{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h4 class="fw-bold text-success mb-0">
-        <i class="bi bi-shield-check me-2"></i> بوابة المراجعة الأمنية (الحرس الجامعي)
-    </h4>
+<div class="page-header-bar mb-3">
+    <div>
+        <h4 class="page-title"><i class="bi bi-shield-lock-fill text-success"></i> بوابة التزكية والمراجعة الأمنية — الحرس الجامعي</h4>
+        <p class="page-subtitle mb-0">ابحث عن المرشح المحال بعد اجتيازه الفحص الطبي وانقر على السطر لمراجعة وثائقه واعتماد القرار الأمني</p>
+    </div>
+    <a href="{% url 'gate_scanner' %}" class="btn btn-gold btn-sm">
+        <i class="bi bi-qr-code-scan"></i> فاحص بوابة السكن (QR)
+    </a>
 </div>
 
-<!-- شريط إحصائيات المعاملات الأمنية -->
-<div class="row g-3 mb-4">
-    <div class="col-md-4">
-        <div class="card-custom p-3 border-start border-4 border-warning">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <small class="text-muted d-block">معاملات قيد التدقيق الأمني</small>
-                    <strong class="fs-4 text-warning">{{ pending_apps.count }}</strong>
-                </div>
-                <div class="bg-warning-subtle text-warning p-3 rounded-circle">
-                    <i class="bi bi-hourglass-split fs-4"></i>
-                </div>
-            </div>
+<div class="row g-2 g-sm-3 mb-3">
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 border-start border-4 border-warning">
+            <div class="text-muted small fw-bold">بانتظار التزكية الأمنية</div>
+            <h4 class="fw-bold text-warning mb-0 mt-1">{{ kpi.pending_count }}</h4>
         </div>
     </div>
-    <div class="col-md-4">
-        <div class="card-custom p-3 border-start border-4 border-success">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <small class="text-muted d-block">موافقات أمنية معتمدة</small>
-                    <strong class="fs-4 text-success">{{ records.count }}</strong>
-                </div>
-                <div class="bg-success-subtle text-success p-3 rounded-circle">
-                    <i class="bi bi-shield-fill-check fs-4"></i>
-                </div>
-            </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 border-start border-4 border-success">
+            <div class="text-muted small fw-bold">موافقات أمنية معتمدة</div>
+            <h4 class="fw-bold text-success mb-0 mt-1">{{ kpi.approved_count }}</h4>
         </div>
     </div>
-    <div class="col-md-4">
-        <div class="card-custom p-3 border-start border-4 border-primary">
-            <div class="d-flex justify-content-between align-items-center">
-                <div>
-                    <small class="text-muted d-block">جهة الفحص الطبي المعتمدة</small>
-                    <strong class="fs-6 text-primary">مستشفى جامعة صنعاء</strong>
-                </div>
-                <div class="bg-primary-subtle text-primary p-3 rounded-circle">
-                    <i class="bi bi-hospital fs-4"></i>
-                </div>
-            </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 border-start border-4 border-danger">
+            <div class="text-muted small fw-bold">معادة / مرفوضة أمنياً</div>
+            <h4 class="fw-bold text-danger mb-0 mt-1">{{ kpi.rejected_count }}</h4>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 border-start border-4 border-primary">
+            <div class="text-muted small fw-bold">تصاريح التأخر السارية اليوم</div>
+            <h4 class="fw-bold text-primary mb-0 mt-1">{{ kpi.active_permits_today }}</h4>
         </div>
     </div>
 </div>
 
-<!-- المعاملات المحالة للتدقيق الأمني المباشر -->
-<div class="mb-5">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h5 class="fw-bold text-dark mb-0">
-            <i class="bi bi-person-lines-fill text-success me-2"></i>
-            الطلبات المحالة للمراجعة الأمنية ({{ pending_apps.count }})
-        </h5>
-    </div>
-
-    {% for app in pending_apps %}
-    <div class="card-custom mb-4 border-2 border-warning shadow-sm">
-        <div class="card-header bg-warning bg-opacity-10 py-3 px-4 d-flex justify-content-between align-items-center">
-            <div class="d-flex align-items-center gap-3">
-                <span class="badge bg-warning text-dark px-3 py-2 fs-6">
-                    <i class="bi bi-shield-exclamation me-1"></i> بانتظار القرار الأمني
-                </span>
-                <h5 class="fw-bold mb-0 text-dark">{{ app.student_name }}</h5>
-                <span class="text-muted">| رقم القيد: <strong>{{ app.student_university_id }}</strong></span>
-                <span class="text-muted">| المعاملة: <strong>{{ app.application_number }}</strong></span>
-            </div>
-            <span class="badge bg-dark px-3 py-1">{{ app.branch.name }}</span>
+<div class="card-custom mb-0">
+    <div class="card-header-custom flex-wrap gap-2">
+        <div class="d-flex gap-2">
+            <a href="?tab=pending{% if selected_branch %}&branch={{ selected_branch }}{% endif %}"
+               class="btn btn-sm {% if tab == 'pending' %}btn-university{% else %}btn-outline-secondary{% endif %}">
+                <i class="bi bi-shield-exclamation"></i> بانتظار المراجعة ({{ kpi.pending_count }})
+            </a>
+            <a href="?tab=completed{% if selected_branch %}&branch={{ selected_branch }}{% endif %}"
+               class="btn btn-sm {% if tab == 'completed' %}btn-university{% else %}btn-outline-secondary{% endif %}">
+                <i class="bi bi-journal-check"></i> القرارات المسجلة ({{ kpi.approved_count|add:kpi.rejected_count }})
+            </a>
         </div>
 
-        <div class="p-4">
-            <div class="row g-4">
-                <!-- 1. بيانات الطالب الشخصية والأكاديمية -->
-                <div class="col-lg-6">
-                    <div class="p-3 bg-light rounded-3 border h-100">
-                        <h6 class="fw-bold text-success border-bottom pb-2 mb-3">
-                            <i class="bi bi-person-vcard text-success me-2"></i> 1. بيانات الطالب الشخصية والأكاديمية
-                        </h6>
-                        <div class="row g-2 small">
-                            <div class="col-sm-6">
-                                <span class="text-muted d-block">الاسم الكامل:</span>
-                                <strong class="text-dark">{{ app.student_name }}</strong>
-                            </div>
-                            <div class="col-sm-6">
-                                <span class="text-muted d-block">الرقم الوطني:</span>
-                                <span class="badge bg-secondary font-monospace">{{ app.student_national_id }}</span>
-                            </div>
-                            <div class="col-sm-6">
-                                <span class="text-muted d-block">الرقم الجامعي (سار):</span>
-                                <strong class="text-primary font-monospace">{{ app.student_university_id }}</strong>
-                            </div>
-                            <div class="col-sm-6">
-                                <span class="text-muted d-block">المستوى الدراسي:</span>
-                                <strong class="text-dark">{{ app.level }}</strong>
-                            </div>
-                            <div class="col-12">
-                                <span class="text-muted d-block">الكلية والتخصص:</span>
-                                <strong class="text-dark">{{ app.college }} — {{ app.major }}</strong>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 2. تقرير الفحص الطبي من مستشفى جامعة صنعاء -->
-                <div class="col-lg-6">
-                    <div class="p-3 bg-light rounded-3 border border-success h-100">
-                        <h6 class="fw-bold text-success border-bottom pb-2 mb-3">
-                            <i class="bi bi-hospital text-success me-2"></i> 2. تقرير الفحص الطبي المعتمد (مستشفى جامعة صنعاء)
-                        </h6>
-                        {% if app.medical_record %}
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <span class="small text-muted">حالة اللياقة الطبية:</span>
-                            <span class="badge bg-success px-3 py-2 fs-6">
-                                <i class="bi bi-heart-pulse-fill me-1"></i> {{ app.medical_record.get_status_display }}
-                            </span>
-                        </div>
-                        <div class="small mb-2">
-                            <span class="text-muted">المستشفى المصدر:</span>
-                            <strong class="text-dark ms-1">{{ app.medical_record.hospital_name }}</strong>
-                        </div>
-                        <div class="small mb-2">
-                            <span class="text-muted">الطبيب الاستشاري المعتمد:</span>
-                            <strong class="text-dark ms-1">{{ app.medical_record.doctor_name }}</strong>
-                        </div>
-                        <div class="small mb-0">
-                            <span class="text-muted">تاريخ الفحص:</span>
-                            <strong class="text-dark ms-1">{{ app.medical_record.examined_at|date:"Y/m/d" }}</strong>
-                        </div>
-                        {% else %}
-                        <div class="alert alert-warning small mb-0">
-                            <i class="bi bi-exclamation-circle me-1"></i> بانتظار استكمال تقرير الفحص الطبي من مستشفى جامعة صنعاء.
-                        </div>
-                        {% endif %}
-                    </div>
-                </div>
-
-                <!-- 3. البطاقة الشخصية -->
-                <div class="col-md-6">
-                    <div class="p-3 bg-white rounded-3 border h-100 shadow-sm">
-                        <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
-                            <h6 class="fw-bold text-primary mb-0">
-                                <i class="bi bi-card-heading text-primary me-2"></i> 3. البطاقة الشخصية الآلية
-                            </h6>
-                            <span class="badge bg-success-subtle text-success border border-success-subtle">
-                                <i class="bi bi-patch-check-fill me-1"></i> مطابقة ومعتمدة
-                            </span>
-                        </div>
-                        <div class="card p-3 bg-light border-0">
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="bg-primary text-white p-3 rounded-3 text-center" style="width: 70px;">
-                                    <i class="bi bi-person-bounding-box fs-2"></i>
-                                </div>
-                                <div class="flex-grow-1">
-                                    <div class="text-muted small">الجمهورية اليمنية - مصلحة الأحوال المدنية</div>
-                                    <div class="fw-bold text-dark fs-6">{{ app.student_name }}</div>
-                                    <div class="small text-muted">الرقم الوطني: <strong class="text-dark font-monospace">{{ app.student_national_id }}</strong></div>
-                                    <div class="small text-success mb-2"><i class="bi bi-check2-circle"></i> وثائق إثبات الهوية المرفقة من الطالب (أمام/خلف + سيلفي):</div>
-                                    <div class="d-flex flex-wrap gap-1">
-                                    {% for doc in app.documents.all %}
-                                        {% if doc.active_version %}
-                                        <a href="{% url 'download_document_version' doc.active_version.id %}?inline=1" target="_blank" class="btn btn-sm btn-outline-primary py-1 px-2">
-                                            <i class="bi bi-eye me-1"></i> {{ doc.title|truncatechars:26 }} (v{{ doc.version }})
-                                        </a>
-                                        {% endif %}
-                                    {% endfor %}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 4. البطاقة الجامعية / إشعار القبول -->
-                <div class="col-md-6">
-                    <div class="p-3 bg-white rounded-3 border h-100 shadow-sm">
-                        <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
-                            <h6 class="fw-bold text-dark mb-0">
-                                <i class="bi bi-mortarboard-fill text-dark me-2"></i> 4. البطاقة الجامعية وإشعار القبول المركزي
-                            </h6>
-                            <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
-                                <i class="bi bi-check-all me-1"></i> مقيد بنظام سار المركزي
-                            </span>
-                        </div>
-                        <div class="card p-3 bg-light border-0">
-                            <div class="d-flex align-items-center gap-3">
-                                <div class="bg-dark text-white p-3 rounded-3 text-center" style="width: 70px;">
-                                    <i class="bi bi-award fs-2"></i>
-                                </div>
-                                <div class="flex-grow-1">
-                                    <div class="text-muted small">جامعة صنعاء - نيابة شؤون الطلاب</div>
-                                    <div class="fw-bold text-dark fs-6">{{ app.student_name }}</div>
-                                    <div class="small text-muted">الرقم الجامعي (سار): <strong class="text-primary font-monospace">{{ app.student_university_id }}</strong></div>
-                                    <div class="small text-muted mb-2">{{ app.college }} — عام {{ app.academic_year.name }}</div>
-                                    {% for doc in app.documents.all %}
-                                        {% if doc.doc_type == 'UNI_CARD' %}
-                                            {% if doc.active_version %}
-                                            <a href="{% url 'download_document_version' doc.active_version.id %}" class="btn btn-sm btn-outline-dark py-1 px-2">
-                                                <i class="bi bi-download me-1"></i> تنزيل البطاقة الجامعية / القبول (v{{ doc.version }})
-                                            </a>
-                                            {% else %}
-                                            <span class="badge bg-white text-muted border">مطابقة إلكترونياً عبر سار</span>
-                                            {% endif %}
-                                        {% endif %}
-                                    {% endfor %}
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- نموذج اتخاذ القرار الأمني المباشر -->
-            <div class="mt-4 pt-3 border-top">
-                <form method="POST" class="row g-3 align-items-end">
-                    {% csrf_token %}
-                    <input type="hidden" name="application_id" value="{{ app.id }}">
-
-                    <div class="col-lg-7">
-                        <label class="form-label fw-bold small text-muted">ملاحظات القرار:</label>
-                        <input type="text" name="notes" class="form-control" value="مستوفٍ للتدقيق الأمني." required>
-                    </div>
-
-                    <div class="col-lg-5">
-                        <div class="d-flex gap-2 justify-content-end">
-                            <button type="submit" name="status" value="APPROVED" class="btn btn-success fw-bold px-3 py-2 flex-grow-1">
-                                <i class="bi bi-shield-fill-check me-1"></i> اعتماد الموافقة الأمنية
-                            </button>
-                            <button type="submit" name="status" value="RETURNED" class="btn btn-outline-warning fw-bold px-3 py-2" title="إعادة المعاملة للاستكمال">
-                                <i class="bi bi-arrow-return-left"></i> إعادة للاستكمال
-                            </button>
-                            <button type="submit" name="status" value="REJECTED" class="btn btn-outline-danger fw-bold px-3 py-2" title="رفض أمني مسبب">
-                                <i class="bi bi-shield-x"></i> رفض أمني
-                            </button>
-                        </div>
-                    </div>
-                </form>
-            </div>
-        </div>
+        <form method="GET" class="d-flex gap-2 flex-wrap">
+            <input type="hidden" name="tab" value="{{ tab }}">
+            <select name="branch" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                <option value="">كل الفرعين</option>
+                {% for b in branches %}
+                <option value="{{ b.id }}" {% if selected_branch == b.id|stringformat:"s" %}selected{% endif %}>{{ b.name }}</option>
+                {% endfor %}
+            </select>
+            <input type="text" name="q" value="{{ search_q }}" class="form-control form-control-sm" style="min-width: 220px;" placeholder="بحث بالاسم أو الرقم الجامعي...">
+            <button type="submit" class="btn btn-sm btn-university"><i class="bi bi-search"></i></button>
+            {% if search_q or selected_branch %}
+            <a href="?tab={{ tab }}" class="btn btn-sm btn-outline-secondary">مسح</a>
+            {% endif %}
+        </form>
     </div>
-    {% empty %}
-    <div class="card-custom p-5 text-center bg-light border">
-        <div class="text-muted mb-2">
-            <i class="bi bi-shield-check text-success" style="font-size: 48px;"></i>
-        </div>
-        <h5 class="fw-bold text-dark">لا توجد معاملات بانتظار القرار الأمني حالياً</h5>
-        <p class="text-muted small mb-0">جميع الطلاب المحالين تم تدقيق بطاقاتهم الشخصية والجامعية وتقاريرهم الطبية والبت في قراراتهم.</p>
-    </div>
-    {% endfor %}
-</div>
 
-<!-- سجل القرارات والمراجعات الأمنية السابقة مع إمكانية معاينة الملف الكامل -->
-<div class="card-custom">
-    <div class="card-header-custom bg-light">
-        <h5 class="mb-0 fw-bold"><i class="bi bi-journal-text me-2"></i> سجل القرارات والموافقات الأمنية السابقة</h5>
-        <span class="badge bg-success px-3 py-1">{{ records.count }} قرار مسجل</span>
-    </div>
+    {% if tab == 'completed' %}
     <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
+        <table class="table table-hover align-middle mb-0">
             <thead class="table-light">
                 <tr>
-                    <th>اسم الطالب</th>
-                    <th>الرقم الجامعي (سار)</th>
-                    <th>الفرع</th>
-                    <th>الكلية</th>
-                    <th>الفحص الطبي</th>
+                    <th>الطالب / الطالبة</th>
+                    <th>الرقم الجامعي والطلب</th>
+                    <th>الفرع والكلية</th>
                     <th>القرار الأمني</th>
-                    <th>المراجع الأمني</th>
-                    <th>التاريخ</th>
-                    <th class="text-center">معاينة الملف والوثائق</th>
+                    <th>ضابط المراجعة والتاريخ</th>
+                    <th class="text-center">الملف</th>
                 </tr>
             </thead>
             <tbody>
-                {% for r in records %}
-                <tr>
-                    <td class="fw-bold text-dark">{{ r.application.student_name }}</td>
-                    <td><span class="badge bg-light text-dark border font-monospace">{{ r.application.student_university_id }}</span></td>
-                    <td>{{ r.application.branch.name }}</td>
-                    <td>{{ r.application.college }}</td>
-                    <td>
-                        {% if r.application.medical_record %}
-                        <span class="badge bg-success-subtle text-success border border-success-subtle">
-                            <i class="bi bi-heart-pulse me-1"></i> مستشفى جامعة صنعاء ({{ r.application.medical_record.get_status_display }})
-                        </span>
-                        {% else %}
-                        <span class="text-muted">--</span>
+                {% for r in records_page %}
+                <tr data-row-href="{% url 'student_full_detail' r.application.student_id %}">
+                    <td class="fw-bold">
+                        {{ r.application.student_name }}
+                        {% if r.application.student.is_female %}
+                        <span class="badge bg-danger-subtle text-danger ms-1">طالبة</span>
                         {% endif %}
                     </td>
+                    <td><code>{{ r.application.student_university_id }}</code> • <code>{{ r.application.application_number }}</code></td>
+                    <td class="small">{{ r.application.branch.name }}<br><span class="text-muted">{{ r.application.college }}</span></td>
                     <td>
-                        <span class="badge {% if r.status == 'APPROVED' %}bg-success{% elif r.status == 'REJECTED' %}bg-danger{% else %}bg-warning text-dark{% endif %} px-2 py-1">
+                        <span class="badge {% if r.status == 'APPROVED' %}bg-success{% elif r.status == 'REJECTED' %}bg-danger{% else %}bg-warning text-dark{% endif %}">
                             {{ r.get_status_display }}
                         </span>
                     </td>
-                    <td class="small">{{ r.officer_name }}</td>
-                    <td class="small text-muted">{{ r.reviewed_at|date:"Y/m/d H:i" }}</td>
+                    <td class="small">{{ r.officer_name }}<br><span class="text-muted">{{ r.reviewed_at|date:"Y/m/d H:i" }}</span></td>
                     <td class="text-center">
-                        <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" data-bs-toggle="modal" data-bs-target="#modalRecord{{ r.id }}" style="font-size: 11px;">
-                            <i class="bi bi-eye me-1"></i> معاينة الملف الأمني
-                        </button>
-
-                        <!-- نافذة المعاينة المنبثقة للطالب في السجل -->
-                        <div class="modal fade" id="modalRecord{{ r.id }}" tabindex="-1" aria-hidden="true">
-                            <div class="modal-dialog modal-lg text-start">
-                                <div class="modal-content">
-                                    <div class="modal-header bg-light">
-                                        <h6 class="modal-title fw-bold text-dark">
-                                            <i class="bi bi-folder-check text-primary me-2"></i>
-                                            الملف الأمني للطالب: {{ r.application.student_name }}
-                                        </h6>
-                                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                                    </div>
-                                    <div class="modal-body p-4" dir="rtl">
-                                        <div class="row g-3">
-                                            <!-- بيانات الطالب -->
-                                            <div class="col-12 p-3 bg-light rounded border">
-                                                <h6 class="fw-bold text-primary mb-2"><i class="bi bi-person-badge me-1"></i> بيانات الطالب</h6>
-                                                <div class="row g-2 small">
-                                                    <div class="col-sm-6">الاسم: <strong>{{ r.application.student_name }}</strong></div>
-                                                    <div class="col-sm-6">الرقم الوطني: <strong>{{ r.application.student_national_id }}</strong></div>
-                                                    <div class="col-sm-6">الرقم الجامعي: <strong>{{ r.application.student_university_id }}</strong></div>
-                                                    <div class="col-sm-6">المحافظة: <strong>{{ r.application.governorate }}</strong></div>
-                                                    <div class="col-12">الكلية والتخصص: <strong>{{ r.application.college }} — {{ r.application.major }}</strong></div>
-                                                </div>
-                                            </div>
-
-                                            <!-- البطاقة الشخصية -->
-                                            <div class="col-md-6 p-3 bg-white rounded border">
-                                                <h6 class="fw-bold text-dark mb-2"><i class="bi bi-card-heading text-primary me-1"></i> البطاقة الشخصية</h6>
-                                                <div class="small text-muted mb-2">الرقم الوطني: <strong class="text-dark">{{ r.application.student_national_id }}</strong></div>
-                                                <div class="d-flex align-items-center gap-2 flex-wrap">
-                                                    <span class="badge bg-success"><i class="bi bi-check2 me-1"></i> معتمدة رسمياً</span>
-                                                    {% for doc in r.application.documents.all %}
-                                                        {% if doc.doc_type == 'NATIONAL_ID' and doc.active_version %}
-                                                        <a href="{% url 'download_document_version' doc.active_version.id %}" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 11px;">
-                                                            <i class="bi bi-download"></i> تنزيل (v{{ doc.version }})
-                                                        </a>
-                                                        {% endif %}
-                                                    {% endfor %}
-                                                </div>
-                                            </div>
-
-                                            <!-- البطاقة الجامعية -->
-                                            <div class="col-md-6 p-3 bg-white rounded border">
-                                                <h6 class="fw-bold text-dark mb-2"><i class="bi bi-mortarboard text-dark me-1"></i> البطاقة الجامعية</h6>
-                                                <div class="small text-muted mb-2">الرقم الجامعي: <strong class="text-primary">{{ r.application.student_university_id }}</strong></div>
-                                                <div class="d-flex align-items-center gap-2 flex-wrap">
-                                                    <span class="badge bg-info text-dark"><i class="bi bi-check2 me-1"></i> قيد مركزي سار</span>
-                                                    {% for doc in r.application.documents.all %}
-                                                        {% if doc.doc_type == 'UNI_CARD' and doc.active_version %}
-                                                        <a href="{% url 'download_document_version' doc.active_version.id %}" class="btn btn-sm btn-outline-dark py-0 px-2" style="font-size: 11px;">
-                                                            <i class="bi bi-download"></i> تنزيل (v{{ doc.version }})
-                                                        </a>
-                                                        {% endif %}
-                                                    {% endfor %}
-                                                </div>
-                                            </div>
-
-                                            <!-- حالة اللياقة الطبية فقط (دون تفاصيل سريرية) -->
-                                            <div class="col-12 p-3 bg-success bg-opacity-10 rounded border border-success">
-                                                <h6 class="fw-bold text-success mb-2"><i class="bi bi-hospital me-1"></i> حالة اللياقة الطبية (محجوبة التفاصيل السريرية)</h6>
-                                                <div class="small mb-0">الحالة المعتمدة: <strong class="text-success">{{ r.application.medical_record.get_status_display|default:"--" }}</strong></div>
-                                            </div>
-
-                                            <!-- تفاصيل القرار الأمني -->
-                                            <div class="col-12 p-3 bg-light rounded border">
-                                                <h6 class="fw-bold text-dark mb-2"><i class="bi bi-shield-check me-1"></i> القرار الأمني المسجل</h6>
-                                                <div class="small mb-1">القرار: <strong class="text-success">{{ r.get_status_display }}</strong> بواسطة: {{ r.officer_name }}</div>
-                                                <div class="small text-muted">المبررات: {{ r.reason_and_notes }}</div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div class="modal-footer bg-light py-2">
-                                        <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">إغلاق</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                        <a href="{% url 'security_review_detail' r.application_id %}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-eye"></i> عرض الملف
+                        </a>
                     </td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="9" class="text-center text-muted py-4">لا توجد قرارات أمنية مسجلة</td></tr>
+                <tr><td colspan="6" class="text-center py-5 text-muted">لا توجد قرارات أمنية مطابقة.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
+    </div>
+    {% else %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>الطالب / الطالبة</th>
+                    <th>الرقم الجامعي</th>
+                    <th>رقم الطلب</th>
+                    <th>الفرع والكلية</th>
+                    <th>المحافظة</th>
+                    <th>الفحص الطبي</th>
+                    <th class="text-center">المراجعة الأمنية</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in pending_page %}
+                <tr data-row-href="{% url 'security_review_detail' app.id %}">
+                    <td class="fw-bold">
+                        {{ app.student_name }}
+                        {% if app.student.is_female %}
+                        <span class="badge bg-danger-subtle text-danger ms-1">طالبة</span>
+                        {% endif %}
+                    </td>
+                    <td><code>{{ app.student_university_id }}</code></td>
+                    <td><code>{{ app.application_number }}</code></td>
+                    <td class="small">{{ app.branch.name }}<br><span class="text-muted">{{ app.college }}</span></td>
+                    <td class="small">{{ app.governorate }}</td>
+                    <td><span class="badge bg-success-subtle text-success border"><i class="bi bi-check2"></i> مجتاز طبياً</span></td>
+                    <td class="text-center">
+                        <a href="{% url 'security_review_detail' app.id %}" class="btn btn-sm btn-university">
+                            <i class="bi bi-shield-check"></i> مراجعة واعتماد
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center py-5 text-muted">لا توجد معاملات بانتظار التزكية الأمنية حالياً ✓</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    <div class="px-3 py-2 border-top small text-muted">
+        <i class="bi bi-hand-index-thumb text-success"></i> انقر على صف أي طالب لعرض تفاصيله ومراجعة ملفه • اسحب للأسفل أو جانبياً لاستعراض الكل
     </div>
 </div>
 {% endblock %}

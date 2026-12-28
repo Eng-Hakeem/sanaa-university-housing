@@ -40,7 +40,7 @@
                     </thead>
                     <tbody>
                         {% for v in violations %}
-                        <tr>
+                        <tr data-row-href="{% url 'student_full_detail' v.student_id %}">
                             <td>
                                 <div class="fw-bold">{{ v.student_name }}</div>
                                 <small class="text-muted"><code>{{ v.student_university_id }}</code></small>

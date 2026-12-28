@@ -86,107 +86,97 @@
 </ul>
 
 <div class="tab-content" id="appDetailTabsContent">
-    <!-- التبويب 3: البيانات الأكاديمية والشخصية وولي الأمر -->
+    <!-- التبويب 3: البيانات الأكاديمية والشخصية وولي الأمر بنمط (البيان : القيمة) الموحد -->
     <div class="tab-pane fade" id="tab-student" role="tabpanel">
-        <div class="row g-3">
+        <div class="row g-4">
             <div class="col-12 col-lg-6">
-        <!-- بيانات سار الأكاديمية (للقراءة فقط) -->
-        <div class="card-custom p-3 p-sm-4 mb-3">
-            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <h5 class="fw-bold text-success mb-0"><i class="bi bi-mortarboard me-2"></i> البيانات الأكاديمية</h5>
-                <span class="badge bg-info-subtle text-info border border-info-subtle"><i class="bi bi-lock-fill me-1"></i> سار</span>
+                <div class="card-custom p-4 h-100 mb-0">
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 pb-2 border-bottom">
+                        <h5 class="fw-bold text-success mb-0"><i class="bi bi-mortarboard me-2"></i> البيانات الأكاديمية والشخصية</h5>
+                        <span class="badge bg-info-subtle text-info border"><i class="bi bi-lock-fill me-1"></i> موثق من سار</span>
+                    </div>
+                    <ul class="su-data-list">
+                        <li class="su-data-row">
+                            <span class="su-data-label">اسم الطالب الرباعي</span>
+                            <span class="su-data-value">{{ application.student_name }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">الرقم الجامعي</span>
+                            <span class="su-data-value"><code>{{ application.student_university_id }}</code></span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">الكلية والقسم</span>
+                            <span class="su-data-value">{{ application.college }}{% if application.department %} — {{ application.department }}{% endif %}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">التخصص والمستوى</span>
+                            <span class="su-data-value">{{ application.major }} • {{ application.level }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">المعدل المعتمد</span>
+                            <span class="su-data-value text-success">{{ application.gpa }}%</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">حالة القيد في سار</span>
+                            <span class="su-data-value"><span class="badge bg-success-subtle text-success border">{{ application.enrollment_status }}</span></span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">المحافظة والعنوان</span>
+                            <span class="su-data-value">{{ application.address }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">رقم الهاتف</span>
+                            <span class="su-data-value">{{ application.phone }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">فصيلة الدم</span>
+                            <span class="su-data-value"><span class="badge bg-danger-subtle text-danger border">{{ application.blood_type }}</span></span>
+                        </li>
+                    </ul>
+                </div>
             </div>
-            <div class="row g-3" style="font-size: 13.5px;">
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">اسم الطالب الرباعي</span>
-                    <strong class="fs-6">{{ application.student_name }}</strong>
-                </div>
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">الرقم الجامعي (SAR ID)</span>
-                    <strong class="text-success">{{ application.student_university_id }}</strong>
-                </div>
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">الكلية والقسم العلمي</span>
-                    <strong>{{ application.college }}{% if application.department %} — {{ application.department }}{% endif %}</strong>
-                </div>
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">التخصص والمستوى</span>
-                    <strong>{{ application.major }} • {{ application.level }}</strong>
-                </div>
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">المعدل التراكمي / النسبة</span>
-                    <strong class="text-success">{{ application.gpa }}%</strong>
-                </div>
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">حالة القيد في سار</span>
-                    <span class="badge bg-success-subtle text-success">{{ application.enrollment_status }}</span>
-                </div>
-            </div>
-        </div>
 
-        <!-- البيانات الشخصية والسكنية -->
-        <div class="card-custom p-3 p-sm-4 mb-0">
-            <h5 class="fw-bold text-success mb-3"><i class="bi bi-geo-alt me-2"></i> البيانات السكنية ومحل الإقامة</h5>
-            <div class="row g-3" style="font-size: 13.5px;">
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">المحافظة الدائمة</span>
-                    <strong>{{ application.governorate }}</strong>
-                </div>
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">العنوان التفصيلي</span>
-                    <strong>{{ application.address }}</strong>
-                </div>
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">رقم الهاتف الشخصي</span>
-                    <strong>{{ application.phone }}</strong>
-                </div>
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">فصيلة الدم</span>
-                    <strong>{{ application.blood_type }}</strong>
-                </div>
-            </div>
-        </div>
-            </div>
             <div class="col-12 col-lg-6">
-        <!-- قسم بيانات ولي الأمر والوكيل الشرعي المعتمد -->
-        <div class="card-custom p-3 p-sm-4 border-start border-4 border-success h-100 mb-0">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h5 class="fw-bold text-success mb-0">
-                    <i class="bi bi-shield-check me-2"></i> بيانات ولي الأمر والوكيل الشرعي
-                </h5>
-                <span class="badge {% if application.gender == 'أنثى' %}bg-danger-subtle text-danger{% else %}bg-success-subtle text-success{% endif %}">
-                    {% if application.gender == 'أنثى' %}إلزامي ومحمي (فرع الطالبات){% else %}معتمد (فرع الطلاب){% endif %}
-                </span>
-            </div>
-            <div class="row g-3" style="font-size: 13.5px;">
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">اسم ولي الأمر الرباعي</span>
-                    <strong>{{ application.guardian_name|default:"-" }}</strong>
-                    <span class="badge bg-light text-dark border ms-1">{{ application.guardian_relationship|default:"أب" }}</span>
+                <div class="card-custom p-4 border-start border-4 border-success h-100 mb-0">
+                    <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                        <h5 class="fw-bold text-success mb-0">
+                            <i class="bi bi-shield-check me-2"></i> بيانات ولي الأمر والوكيل الشرعي
+                        </h5>
+                        <span class="badge {% if application.gender == 'أنثى' %}bg-danger-subtle text-danger{% else %}bg-success-subtle text-success{% endif %} border">
+                            {% if application.gender == 'أنثى' %}فرع الطالبات (محمي){% else %}فرع الطلاب{% endif %}
+                        </span>
+                    </div>
+                    <ul class="su-data-list">
+                        <li class="su-data-row">
+                            <span class="su-data-label">اسم ولي الأمر</span>
+                            <span class="su-data-value">{{ application.guardian_name|default:"—" }} ({{ application.guardian_relationship|default:"أب" }})</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">رقم هوية ولي الأمر</span>
+                            <span class="su-data-value">{{ application.guardian_national_id|default:"—" }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">هاتف ولي الأمر</span>
+                            <span class="su-data-value"><code>{{ application.guardian_phone|default:"—" }}</code></span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">الوكيل / المحرم</span>
+                            <span class="su-data-value">
+                                {% if application.proxy_name %}
+                                    {{ application.proxy_name }} ({{ application.proxy_relationship|default:"وكيل" }})
+                                {% else %}
+                                    <span class="text-muted">نفس ولي الأمر</span>
+                                {% endif %}
+                            </span>
+                        </li>
+                        {% if application.proxy_phone %}
+                        <li class="su-data-row">
+                            <span class="su-data-label">هاتف الوكيل</span>
+                            <span class="su-data-value"><code>{{ application.proxy_phone }}</code></span>
+                        </li>
+                        {% endif %}
+                    </ul>
                 </div>
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">رقم هوية ولي الأمر</span>
-                    <strong>{{ application.guardian_national_id|default:"-" }}</strong>
-                </div>
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">رقم هاتف ولي الأمر</span>
-                    <strong class="font-monospace text-primary">{{ application.guardian_phone|default:"-" }}</strong>
-                </div>
-                <div class="col-md-6">
-                    <span class="text-muted small d-block">الوكيل الشرعي المعتمد</span>
-                    {% if application.proxy_is_guardian or application.proxy_name == application.guardian_name %}
-                        <strong class="text-success">{{ application.guardian_name }}</strong>
-                        <span class="badge bg-success-subtle text-success border ms-1">هو نفسه ولي الأمر</span>
-                    {% elif application.proxy_name %}
-                        <strong>{{ application.proxy_name }}</strong>
-                        <span class="badge bg-info-subtle text-info border ms-1">{{ application.proxy_relationship|default:"وكيل" }}</span>
-                        {% if application.proxy_phone %}<div class="small font-monospace text-muted mt-1">هاتف: {{ application.proxy_phone }}</div>{% endif %}
-                    {% else %}
-                        <span class="text-muted">لم يُحدد (اختياري للطلاب)</span>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
             </div>
         </div>
     </div>

@@ -1,0 +1,599 @@
+{% extends 'base/base.html' %}
+
+{% block title %}ملف الطالب — {{ student.full_name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .student-hero-card {
+        border-top: 4px solid var(--primary-green);
+        padding: 24px 26px;
+    }
+    .student-avatar-box {
+        width: 64px;
+        height: 64px;
+        border-radius: 16px;
+        background: linear-gradient(135deg, var(--primary-green-dark) 0%, var(--primary-green) 100%);
+        border: 2px solid var(--accent-gold);
+        color: #fff;
+        font-size: 1.55rem;
+        font-weight: 800;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 6px 16px rgba(13, 92, 58, 0.2);
+    }
+    .student-hero-name {
+        font-size: 1.58rem;
+        font-weight: 800;
+        margin: 0;
+        line-height: 1.35;
+    }
+    .student-quick-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 24px;
+        margin-top: 10px;
+        font-size: 15.6px;
+        color: #334155;
+    }
+    html[data-theme="dark"] .student-quick-meta {
+        color: #CBD5E1;
+    }
+    .student-quick-meta strong {
+        color: #0F172A;
+    }
+    html[data-theme="dark"] .student-quick-meta strong {
+        color: #F8FAFC;
+    }
+    .dossier-tabs {
+        background: #fff;
+        padding: 8px;
+        border-radius: 14px;
+        border: 1px solid #E2E8F0;
+        margin-bottom: 22px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+    }
+    html[data-theme="dark"] .dossier-tabs {
+        background: #111827;
+        border-color: #1F2937;
+    }
+    .dossier-tabs .nav-link {
+        color: #334155;
+        font-weight: 700;
+        font-size: 15.4px;
+        border-radius: 10px;
+        padding: 11px 20px;
+        transition: all 0.18s ease;
+    }
+    html[data-theme="dark"] .dossier-tabs .nav-link {
+        color: #CBD5E1;
+    }
+    .dossier-tabs .nav-link:hover {
+        background-color: #F1F5F9;
+    }
+    html[data-theme="dark"] .dossier-tabs .nav-link:hover {
+        background-color: #1E293B;
+    }
+    .dossier-tabs .nav-link.active {
+        background-color: var(--primary-green);
+        color: #fff !important;
+        box-shadow: 0 4px 12px rgba(13, 92, 58, 0.22);
+    }
+    .section-heading {
+        font-size: 1.16rem;
+        font-weight: 800;
+        color: var(--primary-green);
+        margin-bottom: 18px;
+        padding-bottom: 12px;
+        border-bottom: 2px solid #E2E8F0;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+    }
+    html[data-theme="dark"] .section-heading {
+        color: #34D399;
+        border-bottom-color: #1F2937;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- البطاقة العلوية لهوية الطالب -->
+<div class="card-custom student-hero-card mb-3">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+        <div class="d-flex align-items-center gap-3">
+            <div class="student-avatar-box">{{ student.full_name|slice:":1" }}</div>
+            <div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <h1 class="student-hero-name">{{ student.full_name }}</h1>
+                    {% if student.is_female %}
+                    <span class="badge bg-danger-subtle text-danger border">طالبة — فرع الطالبات</span>
+                    {% else %}
+                    <span class="badge bg-success-subtle text-success border">طالب — فرع الطلاب</span>
+                    {% endif %}
+                    {% if current_residency %}
+                    <span class="badge bg-success">
+                        <i class="bi bi-house-check-fill"></i> مقيم — {{ current_residency.building.name }} (غرفة {{ current_residency.room.room_number }})
+                    </span>
+                    {% elif latest_app %}
+                    <span class="badge {% if latest_app.status == 'REJECTED' or latest_app.status == 'INELIGIBLE' %}bg-danger{% elif latest_app.merit_approved %}bg-primary{% else %}bg-warning text-dark{% endif %}">
+                        {{ latest_app.get_status_display }}
+                    </span>
+                    {% endif %}
+                </div>
+
+                <div class="student-quick-meta">
+                    <span>الرقم الجامعي : <code>{{ student.university_id }}</code></span>
+                    {% if academic %}<span>الكلية : <strong>{{ academic.college }}</strong></span>{% endif %}
+                    <span>المحافظة : <strong>{{ student.governorate }}</strong></span>
+                    {% if student.phone %}<span>الهاتف : <strong>{{ student.phone }}</strong></span>{% endif %}
+                </div>
+            </div>
+        </div>
+
+        <div class="d-flex gap-2 flex-wrap">
+            {% if latest_app %}
+                {% if perms.can_hospital %}
+                <a href="{% url 'hospital_exam_detail' latest_app.id %}" class="btn btn-university">
+                    <i class="bi bi-clipboard2-pulse"></i> إدخال الفحص الطبي
+                </a>
+                {% endif %}
+                {% if perms.can_security %}
+                <a href="{% url 'security_review_detail' latest_app.id %}" class="btn btn-gold">
+                    <i class="bi bi-shield-check"></i> المراجعة الأمنية
+                </a>
+                {% endif %}
+                {% if perms.can_applications_list %}
+                <a href="{% url 'application_detail' latest_app.id %}" class="btn btn-university">
+                    <i class="bi bi-folder2-open"></i> إجراءات الطلب
+                </a>
+                {% endif %}
+            {% endif %}
+            <button type="button" onclick="history.back()" class="btn btn-outline-secondary">
+                <i class="bi bi-arrow-right"></i> رجوع
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- شريط التبويبات المنظمة -->
+<ul class="nav nav-pills dossier-tabs gap-2" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" data-bs-toggle="pill" data-bs-target="#paneBasic" type="button" role="tab">
+            <i class="bi bi-person-vcard me-1"></i> البيانات الشخصية والأكاديمية
+        </button>
+    </li>
+    {% if latest_app %}
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#paneApp" type="button" role="tab">
+            <i class="bi bi-calculator me-1"></i> طلب التسكين والمفاضلة
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#paneDocs" type="button" role="tab">
+            <i class="bi bi-files me-1"></i> الوثائق المرفقة ({{ latest_app.documents.count }})
+        </button>
+    </li>
+    {% endif %}
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#paneGuardian" type="button" role="tab">
+            <i class="bi bi-shield-check me-1"></i> ولي الأمر {% if student.is_female %}والمحرم{% endif %}
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" data-bs-toggle="pill" data-bs-target="#paneHousing" type="button" role="tab">
+            <i class="bi bi-house-door me-1"></i> الإقامة والسجل السكني
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- التبويب 1: البيانات الشخصية والأكاديمية بنمط (البيان : القيمة) النظيف -->
+    <div class="tab-pane fade show active" id="paneBasic" role="tabpanel">
+        <div class="row g-4">
+            <div class="col-12 col-lg-6">
+                <div class="card-custom p-4 h-100 mb-0">
+                    <div class="section-heading">
+                        <i class="bi bi-person-lines-fill"></i> البيانات الشخصية والتواصل
+                    </div>
+                    <ul class="su-data-list">
+                        <li class="su-data-row">
+                            <span class="su-data-label">الاسم الكامل</span>
+                            <span class="su-data-value">{{ student.full_name }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">الرقم الجامعي</span>
+                            <span class="su-data-value"><code>{{ student.university_id }}</code></span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">الرقم الوطني</span>
+                            <span class="su-data-value">{{ student.national_id|default:"غير مسجل" }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">رقم الهاتف</span>
+                            <span class="su-data-value">{{ student.phone|default:"غير مسجل" }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">المحافظة</span>
+                            <span class="su-data-value">
+                                {{ student.governorate }}
+                                {% if distance_info.km > 0 %}
+                                <span class="badge bg-light text-dark border ms-1">{{ distance_info.km }} كم — نسبة البعد {{ distance_info.pct }}%</span>
+                                {% endif %}
+                            </span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">العنوان التفصيلي</span>
+                            <span class="su-data-value">{{ student.permanent_address|default:student.governorate }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">فصيلة الدم</span>
+                            <span class="su-data-value"><span class="badge bg-danger-subtle text-danger border">{{ student.blood_type }}</span></span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">الفرع السكني</span>
+                            <span class="su-data-value">{{ student.eligible_branch.name|default:"—" }}</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <div class="card-custom p-4 h-100 mb-0">
+                    <div class="section-heading">
+                        <i class="bi bi-mortarboard-fill"></i> البيانات الأكاديمية الموثقة (نظام سار)
+                    </div>
+                    {% if academic %}
+                    <ul class="su-data-list">
+                        <li class="su-data-row">
+                            <span class="su-data-label">الكلية</span>
+                            <span class="su-data-value">{{ academic.college }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">القسم العلمي</span>
+                            <span class="su-data-value">{{ academic.department|default:academic.major }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">التخصص</span>
+                            <span class="su-data-value">{{ academic.major }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">المستوى الدراسي</span>
+                            <span class="su-data-value">{{ academic.level }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">المعدل المعتمد</span>
+                            <span class="su-data-value text-success">{{ academic.gpa }}%</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">نظام الدراسة</span>
+                            <span class="su-data-value">
+                                {% if academic.study_system == 'GENERAL' %}
+                                <span class="badge bg-success-subtle text-success border">نظام عام</span>
+                                {% else %}
+                                <span class="badge bg-secondary-subtle text-secondary border">نظام موازي</span>
+                                {% endif %}
+                            </span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">حالة القيد في سار</span>
+                            <span class="su-data-value"><span class="badge bg-success-subtle text-success border">{{ academic.enrollment_status }}</span></span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">بيان الدرجات</span>
+                            <span class="su-data-value">{{ academic.transcript_status }}</span>
+                        </li>
+                    </ul>
+                    {% else %}
+                    <div class="text-center text-muted py-5">لا يوجد سجل أكاديمي محفوظ لهذا الطالب.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if latest_app %}
+    <!-- التبويب 2: طلب التسكين والمفاضلة -->
+    <div class="tab-pane fade" id="paneApp" role="tabpanel">
+        {% if latest_app.rejection_reason %}
+        <div class="alert {% if latest_app.status == 'WAITLISTED' %}alert-warning{% else %}alert-danger{% endif %} p-3 mb-4">
+            <div class="fw-bold mb-1"><i class="bi bi-info-circle-fill me-1"></i> قرار المفاضلة وتوضيح السبب :</div>
+            <div>{{ latest_app.rejection_reason }}</div>
+        </div>
+        {% endif %}
+
+        <div class="row g-4">
+            <div class="col-12 col-lg-6">
+                <div class="card-custom p-4 h-100 mb-0">
+                    <div class="section-heading">
+                        <i class="bi bi-calculator-fill"></i> نقاط المفاضلة الموزونة
+                    </div>
+                    <ul class="su-data-list">
+                        <li class="su-data-row">
+                            <span class="su-data-label">رقم الطلب</span>
+                            <span class="su-data-value"><code>{{ latest_app.application_number }}</code> ({{ latest_app.academic_year.name }})</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">نقاط البعد الجغرافي</span>
+                            <span class="su-data-value">
+                                {{ latest_app.score_distance }} نقطة
+                                <span class="text-muted fw-normal">({{ student.governorate }}{% if distance_info.km > 0 %} • {{ distance_info.km }} كم • نسبة البعد {{ distance_info.pct }}%{% endif %})</span>
+                            </span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">نقاط المعدل الأكاديمي</span>
+                            <span class="su-data-value">{{ latest_app.score_gpa }} نقطة</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">نقاط أولوية الكلية</span>
+                            <span class="su-data-value">{{ latest_app.score_college }} نقطة</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">نقاط نظام الدراسة</span>
+                            <span class="su-data-value">{{ latest_app.score_system }} نقطة</span>
+                        </li>
+                        {% if latest_app.score_bonus > 0 %}
+                        <li class="su-data-row">
+                            <span class="su-data-label">نقاط الأولوية الإضافية</span>
+                            <span class="su-data-value text-success">+{{ latest_app.score_bonus }} نقطة</span>
+                        </li>
+                        {% endif %}
+                        <li class="su-data-row">
+                            <span class="su-data-label">المجموع النهائي</span>
+                            <span class="su-data-value"><span class="badge bg-primary fs-6">{{ latest_app.merit_score }} نقطة</span></span>
+                        </li>
+                        {% if latest_app.admission_result and latest_app.admission_result.rank_position < 9999 %}
+                        <li class="su-data-row">
+                            <span class="su-data-label">الترتيب في الفرع</span>
+                            <span class="su-data-value"><span class="badge bg-dark fs-6">#{{ latest_app.admission_result.rank_position }}</span></span>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <div class="card-custom p-4 h-100 mb-0">
+                    <div class="section-heading">
+                        <i class="bi bi-diagram-3-fill"></i> حالة مراحل القبول المتسلسلة
+                    </div>
+                    <ul class="su-data-list">
+                        <li class="su-data-row">
+                            <span class="su-data-label">المرحلة الحالية</span>
+                            <span class="su-data-value">المرحلة {{ latest_app.current_step }} من 8 — {{ latest_app.get_status_display }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">تدقيق وثائق الهوية</span>
+                            <span class="su-data-value">
+                                {% if latest_app.gate_status.docs_ok %}
+                                <span class="badge bg-success-subtle text-success border">مكتملة ومعتمدة ✓</span>
+                                {% else %}
+                                <span class="badge bg-warning-subtle text-dark border">قيد المراجعة</span>
+                                {% endif %}
+                            </span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">الفحص الطبي</span>
+                            <span class="su-data-value">
+                                {% if latest_app.medical_record %}
+                                <span class="badge bg-success-subtle text-success border">{{ latest_app.medical_record.get_status_display }}</span>
+                                {% else %}
+                                <span class="text-muted">بانتظار إجراء الفحص بمستشفى الجامعة</span>
+                                {% endif %}
+                            </span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">الموافقة الأمنية</span>
+                            <span class="su-data-value">
+                                {% if latest_app.security_record %}
+                                <span class="badge bg-success-subtle text-success border">{{ latest_app.security_record.get_status_display }}</span>
+                                {% else %}
+                                <span class="text-muted">بانتظار الإحالة للحرس الجامعي</span>
+                                {% endif %}
+                            </span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">حافظة الرسوم (سار)</span>
+                            <span class="su-data-value">
+                                {% if latest_app.hafitha_record %}
+                                <code>{{ latest_app.hafitha_record.hafitha_number }}</code> — {{ latest_app.hafitha_record.get_status_display }}
+                                {% else %}
+                                <span class="text-muted">تصدر تلقائياً بعد الموافقة الأمنية</span>
+                                {% endif %}
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- التبويب 3: الوثائق المرفقة -->
+    <div class="tab-pane fade" id="paneDocs" role="tabpanel">
+        <div class="card-custom p-4 mb-0">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div class="section-heading mb-0 border-0 pb-0">
+                    <i class="bi bi-folder-check"></i> وثائق إثبات الهوية والسكن المرفقة
+                </div>
+                {% if perms.can_applications_list %}
+                <a href="{% url 'application_detail' latest_app.id %}" class="btn btn-university btn-sm">
+                    <i class="bi bi-check2-square"></i> الانتقال لشاشة اعتماد أو إعادة الوثائق
+                </a>
+                {% endif %}
+            </div>
+
+            <ul class="su-data-list">
+                {% for d in latest_app.documents.all %}
+                <li class="su-data-row align-items-center">
+                    <span class="su-data-label">{{ d.title|truncatechars:24 }}</span>
+                    <span class="su-data-value d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span>
+                            {{ d.title }}
+                            <span class="badge {% if d.status == 'APPROVED' %}bg-success-subtle text-success{% elif d.status == 'REJECTED' or d.status == 'REQUIRED_EXTRA' %}bg-danger-subtle text-danger{% else %}bg-warning-subtle text-dark{% endif %} border ms-2">
+                                {{ d.get_status_display }}
+                            </span>
+                            {% if d.reject_reason %}<span class="text-danger d-block mt-1">{{ d.reject_reason }}</span>{% endif %}
+                        </span>
+                        {% if d.active_version %}
+                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                onclick="openDocModal('{% url 'download_document_version' d.active_version.id %}?inline=1', '{{ d.title|escapejs }}')">
+                            <i class="bi bi-eye"></i> معاينة الوثيقة
+                        </button>
+                        {% endif %}
+                    </span>
+                </li>
+                {% empty %}
+                <li class="text-center text-muted py-4">لا توجد وثائق مرفقة.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- التبويب 4: ولي الأمر والمحرم -->
+    <div class="tab-pane fade" id="paneGuardian" role="tabpanel">
+        <div class="row g-4">
+            {% for g in guardians %}
+            <div class="col-12 col-lg-6">
+                <div class="card-custom p-4 h-100 mb-0">
+                    <div class="section-heading">
+                        <i class="bi bi-shield-check"></i> {{ g.get_role_type_display }}
+                    </div>
+                    <ul class="su-data-list">
+                        <li class="su-data-row">
+                            <span class="su-data-label">الاسم الكامل</span>
+                            <span class="su-data-value">{{ g.full_name }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">صلة القرابة</span>
+                            <span class="su-data-value">{{ g.relationship }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">رقم الهاتف</span>
+                            <span class="su-data-value"><code>{{ g.phone }}</code></span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">رقم الهوية الوطنية</span>
+                            <span class="su-data-value">{{ g.national_id|default:"غير مسجل" }}</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12">
+                <div class="card-custom p-5 text-center text-muted mb-0">لا توجد بيانات ولي أمر مسجلة حالياً.</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- التبويب 5: الإقامة والغرفة والسجل التشغيلي -->
+    <div class="tab-pane fade" id="paneHousing" role="tabpanel">
+        <div class="row g-4">
+            <div class="col-12 col-lg-6">
+                <div class="card-custom p-4 h-100 mb-0">
+                    <div class="section-heading">
+                        <i class="bi bi-house-check-fill"></i> بيانات الغرفة والإقامة الحالية
+                    </div>
+                    {% if current_residency %}
+                    <ul class="su-data-list">
+                        <li class="su-data-row">
+                            <span class="su-data-label">الفرع السكني</span>
+                            <span class="su-data-value">{{ current_residency.branch.name }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">المبنى السكني</span>
+                            <span class="su-data-value">{{ current_residency.building.name }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">رقم الغرفة</span>
+                            <span class="su-data-value">غرفة {{ current_residency.room.room_number }} ({{ current_residency.room.floor.name }})</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">رقم السرير</span>
+                            <span class="su-data-value">سرير {{ current_residency.bed.bed_number }}</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">حالة الإقامة</span>
+                            <span class="su-data-value"><span class="badge bg-success">{{ current_residency.get_status_display }}</span></span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">استلام المفتاح</span>
+                            <span class="su-data-value">{% if current_residency.key_received %}تم استلام المفتاح والغرفة ✓{% else %}بانتظار الاستلام{% endif %}</span>
+                        </li>
+                    </ul>
+                    {% else %}
+                    <div class="text-center text-muted py-5">لم يُخصص للطالب غرفة أو سرير في العام الحالي بعد.</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-12 col-lg-6">
+                <div class="card-custom p-4 h-100 mb-0">
+                    <div class="section-heading">
+                        <i class="bi bi-journal-check"></i> ملخص السجل السكني والانضباط
+                    </div>
+                    <ul class="su-data-list">
+                        <li class="su-data-row">
+                            <span class="su-data-label">الإجازات المسجلة</span>
+                            <span class="su-data-value">{{ leaves|length }} طلب إجازة</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">تصاريح التأخر المسائية</span>
+                            <span class="su-data-value">{{ late_permits|length }} تصريح</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">سجلات التحضير الليلي</span>
+                            <span class="su-data-value">{{ attendance_records|length }} يوم مرصود</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">العهد المسلمة بالغرفة</span>
+                            <span class="su-data-value">{{ custody_items|length }} عهدة</span>
+                        </li>
+                        <li class="su-data-row">
+                            <span class="su-data-label">المخالفات والغرامات</span>
+                            <span class="su-data-value">
+                                {% if violations %}
+                                <span class="badge bg-danger">{{ violations|length }} مخالفة مسجلة</span>
+                                {% else %}
+                                <span class="badge bg-success-subtle text-success border">سجل انضباطي نظيف ✓</span>
+                                {% endif %}
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- نافذة معاينة الوثائق داخل الصفحة -->
+<div class="modal fade" id="studentDocPreviewModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header bg-success text-white">
+                <h6 class="modal-title fw-bold" id="studentDocPreviewTitle">معاينة الوثيقة</h6>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0 bg-light" style="height: 75vh;">
+                <iframe id="studentDocPreviewFrame" src="about:blank" style="width: 100%; height: 100%; border: none;"></iframe>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function openDocModal(url, title) {
+    var frame = document.getElementById('studentDocPreviewFrame');
+    var titleEl = document.getElementById('studentDocPreviewTitle');
+    var modalEl = document.getElementById('studentDocPreviewModal');
+    if (!frame || !modalEl) return;
+    titleEl.textContent = 'معاينة : ' + title;
+    frame.src = url;
+    var m = bootstrap.Modal.getOrCreateInstance(modalEl);
+    modalEl.addEventListener('hidden.bs.modal', function () { frame.src = 'about:blank'; }, { once: true });
+    m.show();
+}
+</script>
+{% endblock %}

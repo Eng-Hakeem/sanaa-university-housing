@@ -30,7 +30,7 @@
             </thead>
             <tbody>
                 {% for item in logs %}
-                <tr>
+                <tr data-row-href="{% url 'student_full_detail' item.student_id %}">
                     <td class="small text-muted text-nowrap">{{ item.created_at|date:"Y/m/d H:i" }}</td>
                     <td>
                         <div class="fw-bold">{{ item.student.full_name }}</div>

@@ -1,0 +1,265 @@
+{% extends 'base/base.html' %}
+
+{% block title %}معالج تأسيس الجامعة وتوليد المرافق - {{ sys_config.university_name }}{% endblock %}
+
+{% block content %}
+<div class="page-header-bar mb-3">
+    <div>
+        <h4 class="page-title"><i class="bi bi-magic text-success"></i> معالج تأسيس السكن الجامعي وتهيئة الفروع والمباني</h4>
+        <p class="page-subtitle mb-0">مصمم لتشغيل النظام من الصفر لأي جامعة جديدة في دقائق: تحديد الهوية ← الفروع ← توليد المباني والغرف دفعة واحدة ← حسابات الموظفين</p>
+    </div>
+    <div class="d-flex gap-2">
+        {% if branches %}
+        <form method="POST">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="complete_setup">
+            <button type="submit" class="btn btn-gold btn-sm fw-bold">
+                <i class="bi bi-rocket-takeoff-fill"></i> اعتماد التأسيس والانتقال للوحة التحكم
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<!-- شريط حالة التأسيس الحالي -->
+<div class="row g-2 g-sm-3 mb-3">
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 border-start border-4 border-success">
+            <div class="text-muted small fw-bold">المؤسسة الجامعية</div>
+            <div class="fw-bold text-success mt-1">{{ sys_config.university_name }}</div>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 border-start border-4 border-primary">
+            <div class="text-muted small fw-bold">الفروع السكنية</div>
+            <h4 class="fw-bold text-primary mb-0 mt-1">{{ branches|length }}</h4>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 border-start border-4 border-warning">
+            <div class="text-muted small fw-bold">المباني والغرف</div>
+            <h4 class="fw-bold text-warning mb-0 mt-1">{{ buildings|length }} مبنى / {{ total_rooms }} غرفة</h4>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 border-start border-4 border-info">
+            <div class="text-muted small fw-bold">إجمالي الأسرة المولّدة</div>
+            <h4 class="fw-bold text-info mb-0 mt-1">{{ total_beds }} سرير</h4>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <!-- الخطوة 1 + 2: هوية الجامعة وافتتاح العام السكني -->
+    <div class="col-12 col-lg-6">
+        <div class="card-custom p-3 p-sm-4 h-100 mb-0">
+            <h6 class="fw-bold text-success border-bottom pb-2 mb-3">
+                <span class="badge bg-success me-1">1</span> هوية الجامعة والمدينة المستضيفة وإفادة السكن
+            </h6>
+            <form method="POST" class="row g-2 mb-4">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="save_institution">
+                <div class="col-12 col-sm-6">
+                    <label class="form-label small fw-bold mb-1">اسم الجامعة</label>
+                    <input type="text" name="university_name" class="form-control form-control-sm" value="{{ sys_config.university_name }}" placeholder="مثال: جامعة صنعاء / جامعة عدن" required>
+                </div>
+                <div class="col-12 col-sm-6">
+                    <label class="form-label small fw-bold mb-1">اسم الإدارة</label>
+                    <input type="text" name="housing_department_name" class="form-control form-control-sm" value="{{ sys_config.housing_department_name }}" required>
+                </div>
+                <div class="col-12 col-sm-5">
+                    <label class="form-label small fw-bold mb-1">مدينة مقر الجامعة (تُستثنى محلياً)</label>
+                    <input type="text" name="host_city_name" class="form-control form-control-sm" value="{{ sys_config.host_city_name }}" required>
+                </div>
+                <div class="col-12 col-sm-7">
+                    <label class="form-label small fw-bold mb-1">توقيت طلب إفادة السكن الحالي</label>
+                    <select name="residence_cert_timing" class="form-select form-select-sm">
+                        {% for code, label in res_cert_choices %}
+                        <option value="{{ code }}" {% if sys_config.residence_cert_timing == code %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 text-end mt-2">
+                    <button type="submit" class="btn btn-sm btn-university"><i class="bi bi-check2"></i> حفظ بيانات الجامعة</button>
+                </div>
+            </form>
+
+            <h6 class="fw-bold text-success border-bottom pb-2 mb-3">
+                <span class="badge bg-success me-1">2</span> افتتاح العام السكني والرسوم السنوية
+            </h6>
+            <form method="POST" class="row g-2">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_year">
+                <div class="col-12 col-sm-4">
+                    <label class="form-label small fw-bold mb-1">اسم العام السكني</label>
+                    <input type="text" name="year_name" class="form-control form-control-sm" value="2026/2027م" required>
+                </div>
+                <div class="col-6 col-sm-4">
+                    <label class="form-label small fw-bold mb-1">رسوم المستجدين (ريال)</label>
+                    <input type="number" name="freshmen_fee" class="form-control form-control-sm" value="15000" required>
+                </div>
+                <div class="col-6 col-sm-4">
+                    <label class="form-label small fw-bold mb-1">رسوم التجديد (ريال)</label>
+                    <input type="number" name="renewal_fee" class="form-control form-control-sm" value="12000" required>
+                </div>
+                <div class="col-12 text-end mt-2">
+                    <button type="submit" class="btn btn-sm btn-outline-success"><i class="bi bi-calendar-plus"></i> حفظ وفتح العام السكني</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- الخطوة 3 + 4: إنشاء الفروع ومولّد المباني والغرف والأسرة دفعة واحدة -->
+    <div class="col-12 col-lg-6">
+        <div class="card-custom p-3 p-sm-4 h-100 mb-0">
+            <h6 class="fw-bold text-success border-bottom pb-2 mb-3">
+                <span class="badge bg-success me-1">3</span> إضافة الفروع السكنية بالجامعة
+            </h6>
+            <form method="POST" class="row g-2 mb-4">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_branch">
+                <div class="col-6 col-sm-3">
+                    <label class="form-label small fw-bold mb-1">رمز الفرع</label>
+                    <input type="text" name="code" class="form-control form-control-sm font-monospace" placeholder="BR-MALE" required>
+                </div>
+                <div class="col-6 col-sm-5">
+                    <label class="form-label small fw-bold mb-1">اسم الفرع السكني</label>
+                    <input type="text" name="name" class="form-control form-control-sm" placeholder="فرع سكن الطلاب" required>
+                </div>
+                <div class="col-12 col-sm-4">
+                    <label class="form-label small fw-bold mb-1">نوع الفرع</label>
+                    <select name="branch_type" class="form-select form-select-sm">
+                        {% for code, label in branch_types %}
+                        <option value="{{ code }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 text-end mt-2">
+                    <button type="submit" class="btn btn-sm btn-university"><i class="bi bi-plus-circle"></i> إنشاء الفرع وتهيئة سياساته</button>
+                </div>
+            </form>
+
+            <h6 class="fw-bold text-success border-bottom pb-2 mb-3">
+                <span class="badge bg-success me-1">4</span> المولّد السريع للمباني والطوابق والغرف والأسرة دفعة واحدة
+            </h6>
+            {% if branches %}
+            <form method="POST" class="row g-2">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="bulk_generate_building">
+                <div class="col-12 col-sm-5">
+                    <label class="form-label small fw-bold mb-1">الفرع السكني</label>
+                    <select name="branch_id" class="form-select form-select-sm" required>
+                        {% for br in branches %}
+                        <option value="{{ br.id }}">{{ br.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-sm-4">
+                    <label class="form-label small fw-bold mb-1">اسم المبنى</label>
+                    <input type="text" name="building_name" class="form-control form-control-sm" placeholder="مبنى E" required>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <label class="form-label small fw-bold mb-1">رمز الترقيم</label>
+                    <input type="text" name="building_code" class="form-control form-control-sm font-monospace" placeholder="E" required>
+                </div>
+                <div class="col-4">
+                    <label class="form-label small fw-bold mb-1">الطوابق</label>
+                    <input type="number" name="floors_count" class="form-control form-control-sm" value="3" min="1" max="20" required>
+                </div>
+                <div class="col-4">
+                    <label class="form-label small fw-bold mb-1">الغرف القياسية</label>
+                    <input type="number" name="regular_rooms_count" class="form-control form-control-sm" value="74" min="0" max="500" required>
+                </div>
+                <div class="col-4">
+                    <label class="form-label small fw-bold mb-1">سعة القياسية</label>
+                    <input type="number" name="regular_room_capacity" class="form-control form-control-sm" value="2" min="1" max="12" required>
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-bold mb-1">عدد غرف K الكبيرة (اختياري)</label>
+                    <input type="number" name="large_rooms_count" class="form-control form-control-sm" value="4" min="0" max="100">
+                </div>
+                <div class="col-6">
+                    <label class="form-label small fw-bold mb-1">سعة غرفة K الكبيرة</label>
+                    <input type="number" name="large_room_capacity" class="form-control form-control-sm" value="4" min="1" max="12">
+                </div>
+                <div class="col-12 text-end mt-2">
+                    <button type="submit" class="btn btn-sm btn-gold fw-bold">
+                        <i class="bi bi-lightning-charge-fill"></i> توليد المبنى والطوابق والغرف والأسرة فوراً
+                    </button>
+                </div>
+            </form>
+            {% else %}
+            <div class="alert alert-warning small mb-0">أنشئ فرعاً سكنياً واحداً على الأقل في الخطوة (3) لتفعيل مولّد المباني والغرف.</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- الخطوة 5: إضافة الموظفين وتوزيع الصلاحيات والنطاقات -->
+    <div class="col-12">
+        <div class="card-custom p-3 p-sm-4 mb-0">
+            <h6 class="fw-bold text-success border-bottom pb-2 mb-3">
+                <span class="badge bg-success me-1">5</span> إنشاء حسابات الموظفين والمسؤولين وإسناد الصلاحيات
+            </h6>
+            <form method="POST" class="row g-2 align-items-end mb-3 p-3 rounded border bg-light">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="create_staff_user">
+                <div class="col-12 col-md-2">
+                    <label class="form-label small fw-bold mb-1">اسم الدخول</label>
+                    <input type="text" name="username" class="form-control form-control-sm font-monospace" placeholder="reg_staff1" required>
+                </div>
+                <div class="col-12 col-md-2">
+                    <label class="form-label small fw-bold mb-1">الاسم الكامل</label>
+                    <input type="text" name="full_name" class="form-control form-control-sm" placeholder="أ. محمد..." required>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-bold mb-1">كلمة المرور</label>
+                    <input type="text" name="password" class="form-control form-control-sm font-monospace" value="Admin#2026" required>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-bold mb-1">الدور والصلاحية</label>
+                    <select name="role" class="form-select form-select-sm" required>
+                        {% for code, label in staff_roles %}
+                        <option value="{{ code }}">{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small fw-bold mb-1">تخصيص فرع (لمدير الفرع)</label>
+                    <select name="branch_id" class="form-select form-select-sm">
+                        <option value="">مركزي (كل الفروع)</option>
+                        {% for br in branches %}
+                        <option value="{{ br.id }}">{{ br.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-6 col-md-2">
+                    <button type="submit" class="btn btn-sm btn-university w-100"><i class="bi bi-person-plus"></i> إنشاء وإسناد</button>
+                </div>
+            </form>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>اسم المستخدم</th>
+                            <th>الاسم الكامل</th>
+                            <th>الدور الوظيفي</th>
+                            <th>النطاق المخصص</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in staff_users %}
+                        <tr>
+                            <td><code>{{ u.username }}</code></td>
+                            <td class="fw-bold">{{ u.full_name }}</td>
+                            <td><span class="badge bg-success-subtle text-success border">{{ u.get_role_display }}</span></td>
+                            <td class="small text-muted">{{ u.building_scope_display|default:u.branch_scope_display|default:"مركزي شامل" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

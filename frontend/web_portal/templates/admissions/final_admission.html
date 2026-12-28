@@ -51,7 +51,7 @@
             </thead>
             <tbody>
                 {% for app in ready_apps %}
-                <tr>
+                <tr data-row-href="{% url 'student_full_detail' app.student_id %}">
                     <td><code class="fw-bold">{{ app.application_number }}</code></td>
                     <td>
                         <div class="fw-bold">{{ app.student_name }}</div>
@@ -99,7 +99,7 @@
             </thead>
             <tbody>
                 {% for app in waiting_apps %}
-                <tr>
+                <tr data-row-href="{% url 'student_full_detail' app.student_id %}">
                     <td><code>{{ app.application_number }}</code></td>
                     <td class="fw-semibold">{{ app.student_name }}</td>
                     <td><span class="badge bg-warning-subtle text-dark">{{ app.get_status_display }}</span></td>

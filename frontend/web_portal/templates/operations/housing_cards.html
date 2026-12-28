@@ -31,7 +31,7 @@
             </thead>
             <tbody>
                 {% for c in cards %}
-                <tr>
+                <tr data-row-href="{% url 'student_full_detail' c.residency.student_id %}">
                     <td class="fw-bold font-monospace text-success text-nowrap">{{ c.card_number }}</td>
                     <td>
                         <div class="fw-bold">{{ c.residency.student_name }}</div>

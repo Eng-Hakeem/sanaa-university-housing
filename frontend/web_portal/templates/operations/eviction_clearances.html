@@ -112,7 +112,7 @@
                     </thead>
                     <tbody>
                         {% for c in clearances %}
-                        <tr>
+                        <tr data-row-href="{% url 'student_full_detail' c.residency.student_id %}">
                             <td>
                                 <code class="fw-bold text-success">{{ c.certificate_number }}</code>
                                 <div class="small text-muted">{{ c.get_eviction_type_display }}</div>

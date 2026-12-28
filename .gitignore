@@ -19,8 +19,11 @@ ENV/
 *.log
 db.sqlite3
 db.sqlite3-journal
+db.sqlite3-wal
+db.sqlite3-shm
 staticfiles/
 media/
+media_storage/
 
 # Standalone Preview Runtime State & Uploaded ID Files
 frontend/web_portal/standalone_data/uploads/

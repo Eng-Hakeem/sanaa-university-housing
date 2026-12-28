@@ -85,8 +85,8 @@
             </thead>
             <tbody>
                 {% for app in applications %}
-                <tr>
-                    <td><code class="fw-bold text-dark">{{ app.application_number }}</code></td>
+                <tr data-row-href="{% url 'student_full_detail' app.student_id %}">
+                    <td><code class="fw-bold">{{ app.application_number }}</code></td>
                     <td>
                         <div class="fw-bold">{{ app.student_name }}</div>
                         <div class="small text-muted"><code>{{ app.student_university_id }}</code></div>
@@ -145,18 +145,9 @@
         </table>
     </div>
 
-    {% if applications.paginator.num_pages > 1 %}
-    <div class="p-3 border-top d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <span class="small text-muted">صفحة {{ applications.number }} من {{ applications.paginator.num_pages }} (إجمالي {{ total_filtered_count }} طلب)</span>
-        <div class="btn-group btn-group-sm">
-            {% if applications.has_previous %}
-            <a href="?q={{ search_q }}&branch={{ selected_branch }}&type={{ selected_type }}&status={{ selected_status }}&page={{ applications.previous_page_number }}" class="btn btn-outline-secondary">السابق</a>
-            {% endif %}
-            {% if applications.has_next %}
-            <a href="?q={{ search_q }}&branch={{ selected_branch }}&type={{ selected_type }}&status={{ selected_status }}&page={{ applications.next_page_number }}" class="btn btn-outline-secondary">التالي</a>
-            {% endif %}
-        </div>
+    <div class="px-3 py-2 border-top d-flex justify-content-between align-items-center flex-wrap gap-2 small text-muted">
+        <span><i class="bi bi-hand-index-thumb text-success"></i> انقر على صف أي طالب لعرض تفاصيله الكاملة • اسحب للأسفل أو جانبياً لاستعراض السلسلة كاملة</span>
+        <strong>إجمالي المعروض في القائمة: {{ total_filtered_count }} طالب</strong>
     </div>
-    {% endif %}
 </div>
 {% endblock %}

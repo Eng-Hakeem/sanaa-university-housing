@@ -17,10 +17,24 @@
         }
         body {
             font-family: 'Cairo', sans-serif;
+            font-size: 15.6px;
+            line-height: 1.65;
             background: linear-gradient(135deg, #063822 0%, #0D5C3A 55%, #041B10 100%);
             min-height: 100vh;
             padding: 24px 14px;
             color: #0F172A;
+        }
+        .small, small {
+            font-size: 14.4px !important;
+        }
+        .form-label {
+            font-size: 14.8px;
+            color: #1E293B;
+        }
+        .form-control, .form-select {
+            font-size: 15.2px;
+            padding: 10px 14px;
+            border-radius: 10px;
         }
         .wizard-shell {
             max-width: 960px;
@@ -114,24 +128,54 @@
             background: linear-gradient(180deg, #F0FDF4 0%, #FFFFFF 100%);
             border: 1.5px solid #86EFAC;
             border-radius: 16px;
-            padding: 18px 20px;
+            padding: 20px 22px;
         }
-        .saar-field {
-            background: #fff;
-            border: 1px solid #E2E8F0;
+        .su-data-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .su-data-row {
+            display: grid;
+            grid-template-columns: 165px minmax(0, 1fr);
+            align-items: baseline;
+            gap: 12px;
+            padding: 11px 15px;
             border-radius: 10px;
-            padding: 8px 12px;
-            height: 100%;
+            background: #FFFFFF;
+            border: 1px solid #E2E8F0;
         }
-        .saar-field .lbl {
-            font-size: 11.5px;
-            color: #64748B;
-            display: block;
-        }
-        .saar-field .val {
+        .su-data-label {
+            color: #475569;
+            font-size: 14.8px;
             font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            white-space: nowrap;
+        }
+        .su-data-label::after {
+            content: ":";
+            color: #0D5C3A;
+            font-weight: 900;
+            margin-right: 6px;
+        }
+        .su-data-value {
             color: #0F172A;
-            font-size: 13.5px;
+            font-size: 15.8px;
+            font-weight: 700;
+            text-align: right;
+            word-break: break-word;
+        }
+        code {
+            font-family: 'Cairo', monospace;
+            font-size: 14.4px;
+            font-weight: 700;
+            color: #0D5C3A;
+            background: #ECFDF5;
+            border: 1px solid #A7F3D0;
+            padding: 1px 8px;
+            border-radius: 6px;
         }
         .upload-slot {
             border: 2px dashed #94A3B8;
@@ -266,67 +310,53 @@
                         <span class="small text-muted fw-bold"><i class="bi bi-lock-fill text-success"></i> بيانات أكاديمية رسمية للقراءة فقط</span>
                     </div>
 
-                    <div class="row g-2 mb-3">
-                        <div class="col-md-5">
-                            <div class="saar-field">
-                                <span class="lbl">اسم الطالب الرباعي في سار</span>
-                                <span class="val fs-6 text-success" id="sr_full_name">-</span>
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-md-6">
+                            <div class="su-data-list">
+                                <div class="su-data-row">
+                                    <div class="su-data-label">اسم الطالب في سار</div>
+                                    <div class="su-data-value text-success" id="sr_full_name">-</div>
+                                </div>
+                                <div class="su-data-row">
+                                    <div class="su-data-label">الرقم الجامعي</div>
+                                    <div class="su-data-value"><code id="sr_uid">-</code></div>
+                                </div>
+                                <div class="su-data-row">
+                                    <div class="su-data-label">الرقم الوطني</div>
+                                    <div class="su-data-value"><span id="sr_nid" class="font-monospace">-</span> (<span id="sr_eyear" class="text-muted">-</span>)</div>
+                                </div>
+                                <div class="su-data-row">
+                                    <div class="su-data-label">الكلية</div>
+                                    <div class="su-data-value"><span id="sr_college">-</span> <code id="sr_ccode"></code></div>
+                                </div>
+                                <div class="su-data-row">
+                                    <div class="su-data-label">القسم العلمي</div>
+                                    <div class="su-data-value" id="sr_dept">-</div>
+                                </div>
                             </div>
                         </div>
-                        <div class="col-6 col-md-3">
-                            <div class="saar-field">
-                                <span class="lbl">رقم القيد الجامعي</span>
-                                <span class="val font-monospace" id="sr_uid">-</span>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md-4">
-                            <div class="saar-field">
-                                <span class="lbl">الرقم الوطني وعام القيد</span>
-                                <span class="val"><span id="sr_nid" class="font-monospace">-</span> • <span id="sr_eyear" class="text-muted small">-</span></span>
-                            </div>
-                        </div>
-
-                        <div class="col-md-4">
-                            <div class="saar-field">
-                                <span class="lbl">الكلية (رمز الكلية <code id="sr_ccode"></code>)</span>
-                                <span class="val" id="sr_college">-</span>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="saar-field">
-                                <span class="lbl">القسم العلمي</span>
-                                <span class="val" id="sr_dept">-</span>
-                            </div>
-                        </div>
-                        <div class="col-md-4">
-                            <div class="saar-field">
-                                <span class="lbl">التخصص الأكاديمي</span>
-                                <span class="val" id="sr_major">-</span>
-                            </div>
-                        </div>
-
-                        <div class="col-6 col-md-3">
-                            <div class="saar-field">
-                                <span class="lbl">المستوى الدراسي</span>
-                                <span class="val text-primary" id="sr_level">-</span>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="saar-field">
-                                <span class="lbl">نظام القبول والدراسة</span>
-                                <span class="val" id="sr_system">-</span>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="saar-field">
-                                <span class="lbl">المعدل الأكاديمي وحالة القيد</span>
-                                <span class="val text-success"><span id="sr_gpa">-</span>% • <span class="badge bg-success-subtle text-success" id="sr_status">مقيد منتظم</span></span>
-                            </div>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <div class="saar-field">
-                                <span class="lbl">الفرع السكني المؤهل له</span>
-                                <span class="val" id="sr_branch">-</span>
+                        <div class="col-12 col-md-6">
+                            <div class="su-data-list">
+                                <div class="su-data-row">
+                                    <div class="su-data-label">التخصص الأكاديمي</div>
+                                    <div class="su-data-value" id="sr_major">-</div>
+                                </div>
+                                <div class="su-data-row">
+                                    <div class="su-data-label">المستوى الدراسي</div>
+                                    <div class="su-data-value text-primary" id="sr_level">-</div>
+                                </div>
+                                <div class="su-data-row">
+                                    <div class="su-data-label">نظام الدراسة</div>
+                                    <div class="su-data-value" id="sr_system">-</div>
+                                </div>
+                                <div class="su-data-row">
+                                    <div class="su-data-label">المعدل وحالة القيد</div>
+                                    <div class="su-data-value text-success"><span id="sr_gpa">-</span>% • <span class="badge bg-success-subtle text-success border" id="sr_status">مقيد منتظم</span></div>
+                                </div>
+                                <div class="su-data-row">
+                                    <div class="su-data-label">الفرع السكني</div>
+                                    <div class="su-data-value" id="sr_branch">-</div>
+                                </div>
                             </div>
                         </div>
                     </div>

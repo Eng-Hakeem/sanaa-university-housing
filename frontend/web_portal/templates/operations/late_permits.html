@@ -86,7 +86,7 @@
                     </thead>
                     <tbody>
                         {% for p in permits %}
-                        <tr>
+                        <tr data-row-href="{% url 'student_full_detail' p.student_id %}">
                             <td>
                                 <code class="fw-bold text-primary">{{ p.qr_token }}</code>
                                 <div class="small text-muted">{{ p.get_permit_category_display }}</div>

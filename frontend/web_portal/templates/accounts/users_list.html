@@ -191,7 +191,7 @@
                 </thead>
                 <tbody>
                     {% for st in students_list %}
-                    <tr>
+                    <tr data-row-href="{% url 'student_full_detail' st.id %}">
                         <td class="fw-bold">{{ st.full_name }}</td>
                         <td><code class="fw-bold">{{ st.university_id }}</code></td>
                         <td class="font-monospace">{{ st.phone|default:"-" }}</td>

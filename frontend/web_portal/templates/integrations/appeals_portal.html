@@ -61,7 +61,7 @@
             </thead>
             <tbody>
                 {% for a in appeals %}
-                <tr>
+                <tr data-row-href="{% url 'student_full_detail' a.student_id %}">
                     <td class="fw-bold">#{{ a.id }}</td>
                     <td>
                         <div class="fw-bold">{{ a.student.full_name }}</div>

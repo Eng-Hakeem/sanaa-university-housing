@@ -3,133 +3,162 @@
 {% block title %}بوابة الفحص الطبي (مستشفى الكويت الجامعي) - جامعة صنعاء{% endblock %}
 
 {% block content %}
-<div class="page-header-bar mb-4">
-    <h4 class="page-title"><i class="bi bi-hospital-fill text-success"></i> بوابة الفحص الطبي — مستشفى الكويت الجامعي</h4>
+<div class="page-header-bar mb-3">
+    <div>
+        <h4 class="page-title"><i class="bi bi-hospital-fill text-success"></i> بوابة الفحص الطبي — مستشفى الكويت الجامعي</h4>
+        <p class="page-subtitle mb-0">ابحث عن الطالب أو الطالبة وانقر على السطر للانتقال إلى صفحة إدخال نتيجة الفحص الطبي</p>
+    </div>
 </div>
 
-<div class="row g-4">
-    <!-- الطلبات المحالة للفحص الطبي -->
-    <div class="col-lg-6">
-        <div class="card-custom">
-            <div class="card-header-custom">
-                <h5><i class="bi bi-clipboard2-pulse-fill"></i> المرشحون المحالون للفحص الطبي ({{ pending_apps|length }})</h5>
-            </div>
-            <div class="p-3">
-                {% for app in pending_apps %}
-                <div class="p-3 rounded-3 border bg-light mb-3">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                        <div>
-                            <div class="fw-bold text-dark">{{ app.student_name }}</div>
-                            <div class="small text-muted">
-                                جامعي: <code>{{ app.student_university_id }}</code> • طلب: <code>{{ app.application_number }}</code>
-                            </div>
-                            <div class="small text-muted">{{ app.college }} — {{ app.branch.name }}</div>
-                        </div>
-                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle">{{ app.get_status_display }}</span>
-                    </div>
-
-                    <form method="POST" class="mt-3 pt-2 border-top">
-                        {% csrf_token %}
-                        <input type="hidden" name="application_id" value="{{ app.id }}">
-                        <div class="row g-2">
-                            <div class="col-md-6">
-                                <label class="form-label small fw-bold mb-1">قرار اللياقة الطبية <span class="text-danger">*</span></label>
-                                <select name="status" class="form-select form-select-sm" required onchange="document.getElementById('accDir{{ app.id }}').classList.toggle('d-none', this.value !== 'FIT_CONDITIONAL')">
-                                    <option value="FIT">لائق طبياً للسكن الجماعي</option>
-                                    <option value="FIT_CONDITIONAL">لائق بشروط ومراعاة مكانية</option>
-                                    <option value="NEEDS_REVIEW">يحتاج مراجعة وفحوصات إضافية</option>
-                                    <option value="UNFIT">غير لائق طبياً للسكن الجماعي</option>
-                                </select>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-bold mb-1">الجهة الطبية الفاحصة</label>
-                                <input type="text" name="hospital_name" class="form-control form-control-sm" value="مستشفى الكويت الجامعي">
-                            </div>
-                            <div class="col-12 d-none" id="accDir{{ app.id }}">
-                                <label class="form-label small fw-bold text-primary mb-1">توجيه مكاني لإدارة السكن (يظهر للتسكين)</label>
-                                <input type="text" name="accommodation_directive" class="form-control form-control-sm" placeholder="مثال: غرفة في الطابق الأرضي">
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label small fw-bold mb-1">
-                                    <i class="bi bi-shield-lock-fill text-danger"></i> ملاحظات سريرية سرية (محجوبة داخل المستشفى فقط)
-                                </label>
-                                <input type="text" name="confidential_clinical_notes" class="form-control form-control-sm" placeholder="لا تظهر لموظفي السكن حفاظاً على الخصوصية الطبية...">
-                            </div>
-                            <div class="col-12">
-                                <label class="form-label small fw-bold mb-1">ملاحظة إدارية عامة</label>
-                                <input type="text" name="notes" class="form-control form-control-sm" placeholder="ملاحظة مختصرة...">
-                            </div>
-                            <div class="col-12 text-end mt-2">
-                                <button type="submit" class="btn btn-sm btn-university">
-                                    <i class="bi bi-check2-circle"></i> اعتماد وإرسال النتيجة الطبية
-                                </button>
-                            </div>
-                        </div>
-                    </form>
-                </div>
-                {% empty %}
-                <div class="text-center py-5 text-muted">
-                    <i class="bi bi-check2-all fs-2 d-block mb-2 opacity-50"></i>
-                    لا توجد إحالات طبية معلقة حالياً.
-                </div>
-                {% endfor %}
-            </div>
+<!-- مؤشرات الفحص الطبي فقط -->
+<div class="row g-2 g-sm-3 mb-3">
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 border-start border-4 border-warning">
+            <div class="text-muted small fw-bold">محالون بانتظار الفحص</div>
+            <h4 class="fw-bold text-warning mb-0 mt-1">{{ kpi.pending_count }}</h4>
         </div>
     </div>
-
-    <!-- سجل الفحوصات الطبية المعتمدة -->
-    <div class="col-lg-6">
-        <div class="card-custom">
-            <div class="card-header-custom">
-                <h5><i class="bi bi-journal-medical"></i> سجل نتائج الفحوصات الطبية المعتمدة ({{ records|length }})</h5>
-            </div>
-            <div class="table-responsive">
-                <table class="table table-hover align-middle">
-                    <thead>
-                        <tr>
-                            <th>الطالب والطلب</th>
-                            <th>قرار اللياقة</th>
-                            <th>الطبيب والتاريخ</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for rec in records %}
-                        <tr>
-                            <td>
-                                <div class="fw-bold">{{ rec.application.student_name }}</div>
-                                <div class="small text-muted">
-                                    <code>{{ rec.application.student_university_id }}</code> • <code>{{ rec.application.application_number }}</code>
-                                </div>
-                                {% if rec.medical_case.accommodation_directive %}
-                                <div class="small text-primary"><i class="bi bi-info-circle"></i> {{ rec.medical_case.accommodation_directive }}</div>
-                                {% endif %}
-                            </td>
-                            <td>
-                                {% if rec.status == 'FIT' %}
-                                <span class="badge bg-success-subtle text-success border border-success-subtle">{{ rec.get_status_display }}</span>
-                                {% elif rec.status == 'FIT_CONDITIONAL' %}
-                                <span class="badge bg-info-subtle text-info border border-info-subtle">{{ rec.get_status_display }}</span>
-                                {% elif rec.status == 'NEEDS_REVIEW' %}
-                                <span class="badge bg-warning-subtle text-dark border border-warning-subtle">{{ rec.get_status_display }}</span>
-                                {% else %}
-                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{{ rec.get_status_display }}</span>
-                                {% endif %}
-                                <div class="small text-muted mt-1">فحص #{{ rec.result_number }}</div>
-                            </td>
-                            <td class="small">
-                                <div class="fw-bold">{{ rec.doctor_name }}</div>
-                                <div class="text-muted">{{ rec.examined_at|date:"Y/m/d H:i" }}</div>
-                            </td>
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="3" class="text-center py-5 text-muted">لم يتم تسجيل نتائج فحص طبي بعد.</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 border-start border-4 border-primary">
+            <div class="text-muted small fw-bold">فحوصات منجزة</div>
+            <h4 class="fw-bold text-primary mb-0 mt-1">{{ kpi.completed_count }}</h4>
         </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 border-start border-4 border-success">
+            <div class="text-muted small fw-bold">لائقون طبياً</div>
+            <h4 class="fw-bold text-success mb-0 mt-1">{{ kpi.fit_count }}</h4>
+        </div>
+    </div>
+    <div class="col-6 col-lg-3">
+        <div class="card-custom p-3 mb-0 border-start border-4 border-info">
+            <div class="text-muted small fw-bold">توجيه مكاني / مراجعة</div>
+            <h4 class="fw-bold text-info mb-0 mt-1">{{ kpi.special_count }}</h4>
+        </div>
+    </div>
+</div>
+
+<!-- شريط التبويب والبحث السريع -->
+<div class="card-custom mb-0">
+    <div class="card-header-custom flex-wrap gap-2">
+        <div class="d-flex gap-2">
+            <a href="?tab=pending{% if selected_branch %}&branch={{ selected_branch }}{% endif %}"
+               class="btn btn-sm {% if tab == 'pending' %}btn-university{% else %}btn-outline-secondary{% endif %}">
+                <i class="bi bi-clipboard2-pulse"></i> المحالون للفحص ({{ kpi.pending_count }})
+            </a>
+            <a href="?tab=completed{% if selected_branch %}&branch={{ selected_branch }}{% endif %}"
+               class="btn btn-sm {% if tab == 'completed' %}btn-university{% else %}btn-outline-secondary{% endif %}">
+                <i class="bi bi-journal-medical"></i> الفحوصات المعتمدة ({{ kpi.completed_count }})
+            </a>
+        </div>
+
+        <form method="GET" class="d-flex gap-2 flex-wrap">
+            <input type="hidden" name="tab" value="{{ tab }}">
+            <select name="branch" class="form-select form-select-sm" style="width: auto;" onchange="this.form.submit()">
+                <option value="">كل الفرعين (طلاب وطالبات)</option>
+                {% for b in branches %}
+                <option value="{{ b.id }}" {% if selected_branch == b.id|stringformat:"s" %}selected{% endif %}>{{ b.name }}</option>
+                {% endfor %}
+            </select>
+            <input type="text" name="q" value="{{ search_q }}" class="form-control form-control-sm" style="min-width: 220px;" placeholder="بحث بالاسم، الرقم الجامعي، الطلب...">
+            <button type="submit" class="btn btn-sm btn-university"><i class="bi bi-search"></i></button>
+            {% if search_q or selected_branch %}
+            <a href="?tab={{ tab }}" class="btn btn-sm btn-outline-secondary">مسح</a>
+            {% endif %}
+        </form>
+    </div>
+
+    {% if tab == 'completed' %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>رقم النتيجة</th>
+                    <th>الطالب / الطالبة</th>
+                    <th>الفرع والكلية</th>
+                    <th>قرار اللياقة والتوجيه</th>
+                    <th>الطبيب والتاريخ</th>
+                    <th class="text-center">تعديل / عرض</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for rec in records_page %}
+                <tr data-row-href="{% url 'student_full_detail' rec.application.student_id %}">
+                    <td><code>{{ rec.result_number }}</code></td>
+                    <td>
+                        <div class="fw-bold">
+                            {{ rec.application.student_name }}
+                            {% if rec.application.student.is_female %}
+                            <span class="badge bg-danger-subtle text-danger ms-1">طالبة</span>
+                            {% endif %}
+                        </div>
+                        <small class="text-muted"><code>{{ rec.application.student_university_id }}</code> • <code>{{ rec.application.application_number }}</code></small>
+                    </td>
+                    <td class="small">{{ rec.application.branch.name }}<br><span class="text-muted">{{ rec.application.college }}</span></td>
+                    <td>
+                        <span class="badge {% if rec.status == 'FIT' %}bg-success-subtle text-success{% elif rec.status == 'FIT_CONDITIONAL' %}bg-info-subtle text-info{% elif rec.status == 'NEEDS_REVIEW' %}bg-warning-subtle text-dark{% else %}bg-danger-subtle text-danger{% endif %} border">
+                            {{ rec.get_status_display }}
+                        </span>
+                        {% if rec.accommodation_directive %}
+                        <div class="small text-primary mt-1"><i class="bi bi-info-circle"></i> {{ rec.accommodation_directive }}</div>
+                        {% endif %}
+                    </td>
+                    <td class="small">{{ rec.doctor_name }}<br><span class="text-muted">{{ rec.examined_at|date:"Y/m/d H:i" }}</span></td>
+                    <td class="text-center">
+                        <a href="{% url 'hospital_exam_detail' rec.application_id %}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-pencil-square"></i> ملف الفحص
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="6" class="text-center py-5 text-muted">لا توجد فحوصات طبية مطابقة.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>الطالب / الطالبة</th>
+                    <th>الرقم الجامعي</th>
+                    <th>رقم الطلب</th>
+                    <th>الفرع والكلية</th>
+                    <th>فصيلة الدم</th>
+                    <th>الحالة</th>
+                    <th class="text-center">إدخال النتيجة</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for app in pending_page %}
+                <tr data-row-href="{% url 'hospital_exam_detail' app.id %}">
+                    <td class="fw-bold">
+                        {{ app.student_name }}
+                        {% if app.student.is_female %}
+                        <span class="badge bg-danger-subtle text-danger ms-1">طالبة</span>
+                        {% endif %}
+                    </td>
+                    <td><code>{{ app.student_university_id }}</code></td>
+                    <td><code>{{ app.application_number }}</code></td>
+                    <td class="small">{{ app.branch.name }}<br><span class="text-muted">{{ app.college }}</span></td>
+                    <td><span class="badge bg-light text-dark border">{{ app.blood_type }}</span></td>
+                    <td><span class="badge bg-warning-subtle text-dark border">{{ app.get_status_display }}</span></td>
+                    <td class="text-center">
+                        <a href="{% url 'hospital_exam_detail' app.id %}" class="btn btn-sm btn-university">
+                            <i class="bi bi-clipboard2-pulse"></i> إدخال الفحص
+                        </a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center py-5 text-muted">لا يوجد طلاب محالون بانتظار الفحص الطبي حالياً ✓</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+    <div class="px-3 py-2 border-top small text-muted">
+        <i class="bi bi-hand-index-thumb text-success"></i> انقر على صف أي طالب لفتح ملفه الكامل وإدخال النتيجة • اسحب للأسفل أو جانبياً لاستعراض الكل
     </div>
 </div>
 {% endblock %}

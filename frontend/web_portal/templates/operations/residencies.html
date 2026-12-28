@@ -3,24 +3,54 @@
 {% block title %}الإقامات السنوية ومحاضر الاستلام - جامعة صنعاء{% endblock %}
 
 {% block content %}
-<div class="page-header-bar">
+<div class="page-header-bar mb-3">
     <div>
-        <h4 class="page-title"><i class="bi bi-house-check-fill text-success"></i> الإقامات السنوية ومحاضر الاستلام</h4>
+        <h4 class="page-title">
+            <i class="bi bi-house-check-fill text-success"></i> الإقامات السنوية ومحاضر الاستلام
+            <span class="badge bg-success-subtle text-success border fs-6 ms-1">{{ total_residencies_count }}</span>
+        </h4>
     </div>
     <a href="{% url 'bed_allocation' %}" class="btn btn-outline-success btn-sm">
         <i class="bi bi-house-add"></i> تخصيص الأسرة
     </a>
 </div>
 
-<div class="card-custom">
-    <div class="card-header-custom">
-        <h5><i class="bi bi-building-check"></i> سجل الإقامات ({{ residencies.count }})</h5>
-    </div>
+<div class="card-custom p-3 mb-3">
+    <form method="GET" class="row g-2 align-items-center">
+        <div class="col-12 col-sm-6 col-md-3">
+            <select name="branch" class="form-select form-select-sm">
+                <option value="">كل الفروع المخولة</option>
+                {% for b in branches %}
+                <option value="{{ b.id }}" {% if selected_branch == b.id|stringformat:"s" %}selected{% endif %}>{{ b.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-sm-6 col-md-3">
+            <select name="status" class="form-select form-select-sm">
+                <option value="current" {% if selected_status == 'current' %}selected{% endif %}>الإقامات الحالية (نشطة + قيد التفعيل)</option>
+                <option value="PENDING_CHECKIN" {% if selected_status == 'PENDING_CHECKIN' %}selected{% endif %}>بانتظار تسليم المفتاح فقط</option>
+                <option value="ACTIVE" {% if selected_status == 'ACTIVE' %}selected{% endif %}>الإقامات النشطة فقط</option>
+                <option value="HISTORICAL" {% if selected_status == 'HISTORICAL' %}selected{% endif %}>أرشيف الأعوام السابقة</option>
+            </select>
+        </div>
+        <div class="col-12 col-sm-8 col-md-4">
+            <input type="text" name="q" value="{{ search_q }}" class="form-control form-control-sm" placeholder="بحث بالاسم، الرقم الجامعي، أو رقم الغرفة...">
+        </div>
+        <div class="col-12 col-sm-4 col-md-2 d-flex gap-1">
+            <button type="submit" class="btn btn-university btn-sm flex-grow-1"><i class="bi bi-search"></i> بحث</button>
+            {% if search_q or selected_branch or selected_status != 'current' %}
+            <a href="{% url 'residencies_list' %}" class="btn btn-outline-secondary btn-sm">مسح</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="card-custom mb-0">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-            <thead>
+            <thead class="table-light">
                 <tr>
-                    <th>الطالب</th>
+                    <th>المقيم / المقيمة</th>
                     <th>المبنى والغرفة والسرير</th>
                     <th>محضر الاستلام</th>
                     <th>الحالة</th>
@@ -29,69 +59,78 @@
             </thead>
             <tbody>
                 {% for r in residencies %}
-                <tr>
+                <tr data-row-href="{% url 'student_full_detail' r.student_id %}">
                     <td>
-                        <div class="fw-bold">{{ r.student_name }}</div>
-                        <div class="small text-muted"><code>{{ r.student_university_id }}</code></div>
+                        <div class="fw-bold">
+                            {{ r.student_name }}
+                            {% if r.student.is_female %}
+                            <span class="badge bg-danger-subtle text-danger ms-1">طالبة</span>
+                            {% endif %}
+                        </div>
+                        <div class="small text-muted"><code>{{ r.student_university_id }}</code> • {{ r.branch.name }}</div>
                     </td>
                     <td>
                         <div class="fw-bold">{{ r.building.name }} — غرفة {{ r.room.room_number }}</div>
-                        <span class="badge bg-success-subtle text-success">سرير {{ r.bed.bed_number }}</span>
+                        <span class="badge bg-success-subtle text-success border">سرير {{ r.bed.bed_number }}</span>
                     </td>
                     <td class="small">
                         {% if r.checkin_record %}
                         <span class="text-success fw-semibold"><i class="bi bi-key-fill"></i> مستلم ({{ r.checkin_record.checked_in_at|date:"Y/m/d" }})</span>
                         {% else %}
-                        <span class="text-muted">بانتظار الاستلام</span>
+                        <span class="text-warning fw-semibold">بانتظار استلام المفتاح</span>
                         {% endif %}
                     </td>
                     <td>
                         {% if r.status == 'ACTIVE' %}
                         <span class="badge bg-success">نشطة</span>
-                        {% elif r.status == 'CLOSED' %}
-                        <span class="badge bg-secondary">مغلقة</span>
-                        {% else %}
+                        {% elif r.status == 'PENDING_CHECKIN' %}
                         <span class="badge bg-warning text-dark">قيد التفعيل</span>
+                        {% else %}
+                        <span class="badge bg-secondary">{{ r.get_status_display }}</span>
                         {% endif %}
                     </td>
                     <td class="text-center text-nowrap">
                         {% if r.status == 'PENDING_CHECKIN' %}
-                        <button type="button" class="btn btn-sm btn-gold" data-bs-toggle="modal" data-bs-target="#checkinModal{{ r.id }}">
+                        <button type="button" class="btn btn-sm btn-gold"
+                                onclick="openSharedCheckin('{{ r.id }}', '{{ r.student_name|escapejs }}', '{{ r.building.name|escapejs }} — غرفة {{ r.room.room_number|escapejs }} • سرير {{ r.bed.bed_number|escapejs }}')">
                             <i class="bi bi-key-fill"></i> تفعيل واستلام
                         </button>
                         {% else %}
-                        <a href="{% url 'housing_cards' %}" class="btn btn-sm btn-outline-success">
-                            <i class="bi bi-card-heading"></i> البطاقة
+                        <a href="{% url 'student_full_detail' r.student_id %}" class="btn btn-sm btn-outline-success">
+                            <i class="bi bi-person-vcard"></i> التفاصيل
                         </a>
                         {% endif %}
                     </td>
                 </tr>
                 {% empty %}
-                <tr><td colspan="5" class="text-center text-muted py-4">لا توجد إقامات مسجلة حالياً.</td></tr>
+                <tr><td colspan="5" class="text-center text-muted py-4">لا توجد إقامات مطابقة للبحث الحالي.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    <div class="px-3 py-2 border-top d-flex justify-content-between align-items-center flex-wrap gap-2 small text-muted">
+        <span><i class="bi bi-hand-index-thumb text-success"></i> انقر على صف أي طالب لعرض ملفه الشامل • اسحب للأسفل أو جانبياً لاستعراض الكل</span>
+        <strong>إجمالي المعروض: {{ total_residencies_count }} إقامة</strong>
+    </div>
 </div>
 
-{% for r in residencies %}
-{% if r.status == 'PENDING_CHECKIN' %}
-<div class="modal fade" id="checkinModal{{ r.id }}" tabindex="-1" aria-hidden="true">
+<!-- نافذة واحدة مشتركة لمحضر استلام الغرفة (سريعة وخفيفة مهما بلغ عدد الصفوف) -->
+<div class="modal fade" id="sharedCheckinModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down">
         <div class="modal-content">
             <form method="POST" action="{% url 'bed_allocation' %}">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="checkin">
-                <input type="hidden" name="residency_id" value="{{ r.id }}">
+                <input type="hidden" name="residency_id" id="sharedCheckinResId">
                 <div class="modal-header bg-success text-white">
-                    <h6 class="modal-title fw-bold">محضر استلام الغرفة — {{ r.student_name }}</h6>
+                    <h6 class="modal-title fw-bold">محضر استلام الغرفة — <span id="sharedCheckinStudent"></span></h6>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body p-3">
-                    <div class="mb-3 small text-muted">{{ r.building.name }} — غرفة {{ r.room.room_number }} — سرير {{ r.bed.bed_number }}</div>
+                    <div class="mb-3 small text-muted" id="sharedCheckinLoc"></div>
                     <div class="form-check mb-3">
-                        <input class="form-check-input" type="checkbox" name="keys_handed_over" id="keys{{ r.id }}" checked required>
-                        <label class="form-check-label small fw-bold" for="keys{{ r.id }}">تم تسليم المفتاح وجرد الأثاث</label>
+                        <input class="form-check-input" type="checkbox" name="keys_handed_over" id="sharedKeysChk" checked required>
+                        <label class="form-check-label small fw-bold" for="sharedKeysChk">تم تسليم المفتاح وجرد الأثاث</label>
                     </div>
                     <div>
                         <label class="form-label small fw-bold">ملاحظات حالة الغرفة</label>
@@ -106,6 +145,13 @@
         </div>
     </div>
 </div>
-{% endif %}
-{% endfor %}
+
+<script>
+function openSharedCheckin(resId, studentName, locText) {
+    document.getElementById('sharedCheckinResId').value = resId;
+    document.getElementById('sharedCheckinStudent').textContent = studentName;
+    document.getElementById('sharedCheckinLoc').textContent = locText;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('sharedCheckinModal')).show();
+}
+</script>
 {% endblock %}

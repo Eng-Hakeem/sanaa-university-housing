@@ -116,7 +116,7 @@
             </thead>
             <tbody>
                 {% for rec in records %}
-                <tr>
+                <tr data-row-href="{% url 'student_full_detail' rec.student_id %}">
                     <td>
                         <div class="fw-bold">{{ rec.date|date:"Y/m/d" }}</div>
                         <div class="small text-muted">{{ rec.shift_name }}</div>

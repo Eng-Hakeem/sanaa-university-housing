@@ -16,6 +16,22 @@
 </div>
 
 {% if p.application %}
+{% if p.application.needs_residence_cert and not p.application.residence_cert %}
+<div class="card-custom p-3 mb-3 border-start border-4 border-success">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <h6 class="fw-bold text-success mb-1"><i class="bi bi-house-check-fill me-1"></i> إفادة السكن الحالي المعتمدة (مطلوبة بعد القبول المبدئي)</h6>
+            <div class="small text-muted">ارفع صورة واضحة لإفادة السكن الحالي الموقعة والمختومة من عاقل الحارة أو المجلس المحلي لتأكيد محل إقامتك.</div>
+        </div>
+        <form method="POST" enctype="multipart/form-data" class="d-flex flex-wrap flex-sm-nowrap gap-2 align-items-center">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="upload_residence_cert">
+            <input type="file" name="document_file" class="form-control form-control-sm" accept=".pdf,.jpg,.jpeg,.png" required>
+            <button type="submit" class="btn btn-sm btn-university text-nowrap"><i class="bi bi-upload"></i> إرفاق الإفادة</button>
+        </form>
+    </div>
+</div>
+{% endif %}
 <div class="card-custom">
     <div class="card-header-custom">
         <h5><i class="bi bi-files text-success"></i> مرفقات الطلب (<code>{{ p.application.application_number }}</code>)</h5>

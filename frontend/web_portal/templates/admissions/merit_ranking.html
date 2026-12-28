@@ -1,36 +1,40 @@
 {% extends 'base/base.html' %}
 
-{% block title %}محرك المفاضلة الآلية القائم على المعايير المجمدة - جامعة صنعاء{% endblock %}
+{% block title %}محرك المفاضلة الآلية الموزونة - سكن جامعة صنعاء{% endblock %}
 
 {% block content %}
 <div class="page-header-bar mb-4">
     <div>
-        <h4 class="page-title"><i class="bi bi-calculator-fill text-success"></i> محرك المفاضلة الآلية الموزونة (السياسات المجمدة)</h4>
+        <h4 class="page-title"><i class="bi bi-calculator-fill text-success"></i> محرك المفاضلة الآلية وتوزيع المقاعد الشاغرة</h4>
+        <p class="page-subtitle mb-0">فرز آلي للأهلية، احتساب موزون للنقاط، كسر التعادل، وإشعار فوري للمقبولين والمرفوضين مع توضيح السبب</p>
     </div>
-    <div class="d-flex gap-2">
+    <div class="d-flex gap-2 flex-wrap">
         {% if perms.can_admission_policies %}
         <a href="{% url 'admission_policies' %}" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-sliders"></i> سياسات القبول والأوزان
+            <i class="bi bi-sliders"></i> أوزان المفاضلة
         </a>
         {% endif %}
         <a href="{% url 'waitlist' %}" class="btn btn-outline-success btn-sm">
-            <i class="bi bi-clock-history"></i> قوائم الانتظار
+            <i class="bi bi-clock-history"></i> قوائم الانتظار ({{ outcome_counts.waitlisted }})
         </a>
     </div>
 </div>
 
-<!-- بطاقات الفروع السكنية وحالة السياسة المجمدة والأسرة الشاغرة -->
+<!-- بطاقات الفروع السكنية والطاقة الاستيعابية الفعلية (إجمالي - القدامى - الصيانة = شواغر المستجدين) -->
 <div class="row g-3 mb-4">
     {% for item in branches_stats %}
     {% with b=item.branch pol=item.policy %}
-    <div class="col-md-6">
-        <div class="card-custom p-4 mb-0 h-100 {% if selected_branch and selected_branch.id == b.id %}border-success border-2{% endif %}">
-            <div class="d-flex justify-content-between align-items-start mb-3">
+    <div class="col-12 col-lg-6">
+        <div class="card-custom p-3 p-sm-4 mb-0 h-100 {% if selected_branch and selected_branch.id == b.id %}border-success border-2{% endif %}">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                 <div class="d-flex align-items-center gap-3">
                     <div class="kpi-icon-box bg-success-subtle text-success"><i class="bi bi-buildings-fill"></i></div>
                     <div>
                         <h6 class="fw-bold mb-1">{{ b.name }}</h6>
-                        <span class="small text-muted">العام السكني: {{ current_year.name|default:"-" }}</span>
+                        <div class="small text-muted">
+                            {{ item.buildings_count }} مبانٍ • {{ item.regular_rooms_count }} غرفة مزدوجة
+                            {% if item.k_rooms_count > 0 %}+ {{ item.k_rooms_count }} غرفة K كبيرة{% endif %}
+                        </div>
                     </div>
                 </div>
                 {% if pol and pol.is_frozen %}
@@ -38,45 +42,53 @@
                     <i class="bi bi-lock-fill"></i> سياسة مجمدة (v{{ pol.version }})
                 </span>
                 {% else %}
-                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
-                    <i class="bi bi-unlock-fill"></i> لا توجد سياسة مجمدة
+                <span class="badge bg-warning-subtle text-dark border border-warning-subtle">
+                    <i class="bi bi-unlock-fill"></i> مسودة سياسة
                 </span>
                 {% endif %}
             </div>
 
-            <div class="row g-2 text-center bg-light rounded-3 p-2 border mb-3">
-                <div class="col-4 border-end">
-                    <div class="text-muted" style="font-size: 11px;">إجمالي الأسرة</div>
-                    <div class="fw-bold">{{ item.total_beds }}</div>
+            <div class="row g-2 text-center bg-light rounded-3 p-3 border mb-3">
+                <div class="col-6 col-sm-3 border-end">
+                    <div class="text-muted fw-bold">إجمالي الأسرة</div>
+                    <div class="fw-bold fs-5 mt-1">{{ item.total_beds }}</div>
                 </div>
-                <div class="col-4 border-end">
-                    <div class="text-muted" style="font-size: 11px;">الشواغر المتاحة</div>
-                    <div class="fw-bold text-success">{{ item.vacant_beds }}</div>
+                <div class="col-6 col-sm-3 border-end">
+                    <div class="text-muted fw-bold">المسكنون القدامى</div>
+                    <div class="fw-bold fs-5 text-secondary mt-1">{{ item.occupied_beds }}</div>
                 </div>
-                <div class="col-4">
-                    <div class="text-muted" style="font-size: 11px;">مرشحو المستجدين</div>
-                    <div class="fw-bold text-primary">{{ item.pending_count }}</div>
+                <div class="col-6 col-sm-3 border-end">
+                    <div class="text-muted fw-bold">شواغر المستجدين</div>
+                    <div class="fw-bold fs-5 text-success mt-1">{{ item.vacant_beds }}</div>
+                </div>
+                <div class="col-6 col-sm-3">
+                    <div class="text-muted fw-bold">متقدمو المستجدين</div>
+                    <div class="fw-bold fs-5 text-primary mt-1">{{ item.pending_count }}</div>
                 </div>
             </div>
 
             {% if pol %}
-            <div class="d-flex justify-content-between flex-wrap gap-1 small text-muted mb-3">
-                <span>البعد: <strong class="text-dark">{{ pol.weight_distance }}%</strong></span>
-                <span>• المعدل: <strong class="text-dark">{{ pol.weight_gpa }}%</strong></span>
-                <span>• الكلية: <strong class="text-dark">{{ pol.weight_college_priority }}%</strong></span>
-                <span>• النظام: <strong class="text-dark">{{ pol.weight_system }}%</strong></span>
+            <div class="d-flex justify-content-between flex-wrap gap-2 small text-muted mb-3">
+                <span>البعد الجغرافي: <strong>{{ pol.weight_distance }}%</strong></span>
+                <span>• المعدل: <strong>{{ pol.weight_gpa }}%</strong></span>
+                <span>• الكلية: <strong>{{ pol.weight_college_priority }}%</strong></span>
+                <span>• النظام: <strong>{{ pol.weight_system }}%</strong></span>
             </div>
             {% endif %}
 
-            <div class="d-flex justify-content-between align-items-center gap-2">
-                <a href="?branch_id={{ b.id }}&ranked=1" class="btn btn-sm btn-outline-secondary">
-                    <i class="bi bi-table"></i> استعراض الترتيب
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <a href="?branch_id={{ b.id }}" class="btn btn-sm {% if selected_branch and selected_branch.id == b.id %}btn-success{% else %}btn-outline-secondary{% endif %}">
+                    <i class="bi bi-table"></i> عرض النتائج ({{ item.pending_count }})
                 </a>
-                <form method="POST" class="d-inline">
+                <form method="POST" class="d-flex align-items-center gap-2 flex-wrap">
                     {% csrf_token %}
                     <input type="hidden" name="branch_id" value="{{ b.id }}">
-                    <button type="submit" class="btn btn-sm btn-university" {% if not pol or not pol.is_frozen %}disabled title="يجب تجميد سياسة القبول أولاً"{% endif %}>
-                        <i class="bi bi-play-circle-fill"></i> تشغيل دفعة المفاضلة الرسمية
+                    <div class="input-group input-group-sm" style="width: 155px;" title="عدد المقاعد المتاحة للمفاضلة">
+                        <span class="input-group-text">السعة</span>
+                        <input type="number" name="available_seats" class="form-control fw-bold text-center" value="{{ item.vacant_beds }}" min="1" max="5000">
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-university">
+                        <i class="bi bi-play-circle-fill"></i> تشغيل المفاضلة والإشعار
                     </button>
                 </form>
             </div>
@@ -86,75 +98,104 @@
     {% endfor %}
 </div>
 
-<!-- شريط حالة نافذة تقديم المستجدين والسياسة المجمدة المطبقة -->
-<div class="card-custom p-3 mb-4 bg-light">
+<!-- ملخص آخر دفعة مفاضلة منفذة للفرع المختار -->
+{% if latest_batch %}
+<div class="card-custom p-3 mb-4 border-start border-4 border-success">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
         <div>
-            <div class="fw-bold text-dark">
-                <i class="bi bi-hourglass-split text-warning me-1"></i>
-                موعد انتهاء فترة تقديم المستجدين: <span class="text-primary">{{ deadline_date_display }}</span>
+            <div class="fw-bold">
+                <i class="bi bi-check2-all text-success me-1"></i>
+                ملخص الدفعة (#{{ latest_batch.batch_number }}) — {{ selected_branch.name }}
+                <span class="badge bg-light text-muted border ms-1">نُفذت في {{ latest_batch.execution_ms }} مللي ثانية</span>
             </div>
             <div class="small text-muted mt-1">
-                {% if selected_policy %}
-                    السياسة المرجعية المطبقة على ({{ selected_branch.name }}): الإصدار المجمد <strong>v{{ selected_policy.version }}</strong>
-                    — أولوية النظام العام أولاً: <strong>{% if selected_policy.prioritize_general_system %}مفعلة{% else %}غير مفعلة{% endif %}</strong>
-                {% else %}
-                    يرجى اعتماد وتجميد سياسة قبول للفرع المختار من شاشة «سياسات القبول والأوزان» قبل تشغيل المفاضلة.
-                {% endif %}
+                تنافس <strong>{{ latest_batch.total_candidates }}</strong> طالب على <strong>{{ latest_batch.available_freshmen_seats }}</strong> مقعداً شاغراً
+                (بعد خصم المقاعد المشغولة بالمسكنين القدامى وأسرّة الصيانة) • تم إرسال إشعار فوري بالنتيجة وسبب القبول/الرفض لكل طالب.
             </div>
         </div>
-        <div class="d-flex gap-2 text-center">
-            <div class="px-3 py-1 bg-white rounded border">
-                <div class="fw-bold text-success">{{ days_left }}</div>
-                <div class="text-muted" style="font-size: 10.5px;">يوم</div>
+        <div class="d-flex gap-2 flex-wrap text-center">
+            <div class="px-3 py-2 rounded-3 border bg-light">
+                <div class="text-muted fw-bold">عتبة القبول</div>
+                <div class="fw-bold text-success fs-6">{{ latest_batch.cutoff_score }} نقطة</div>
             </div>
-            <div class="px-3 py-1 bg-white rounded border">
-                <div class="fw-bold text-success">{{ hours_left }}</div>
-                <div class="text-muted" style="font-size: 10.5px;">ساعة</div>
-            </div>
-            <div class="px-3 py-1 bg-white rounded border">
-                <div class="fw-bold text-success">{{ minutes_left }}</div>
-                <div class="text-muted" style="font-size: 10.5px;">دقيقة</div>
+            <div class="px-3 py-2 rounded-3 border bg-light">
+                <div class="text-muted fw-bold">عتبة الانتظار</div>
+                <div class="fw-bold text-warning fs-6">{{ latest_batch.waitlist_cutoff_score }} نقطة</div>
             </div>
         </div>
     </div>
 </div>
+{% endif %}
 
-<!-- نتائج المفاضلة التفصيلية -->
+<!-- نتائج المفاضلة التفصيلية مع تبويبات الفلترة والبحث السريع -->
 {% if show_results and selected_branch %}
 <div class="card-custom">
-    <div class="card-header-custom">
-        <h5><i class="bi bi-trophy-fill text-warning"></i> نتائج ترتيب المفاضلة — {{ selected_branch.name }} ({{ ranked_results|length }} متقدماً)</h5>
-        <span class="badge bg-success-subtle text-success border border-success-subtle">
-            المقاعد الشاغرة المتاحة: {{ selected_vacant_beds }}
-        </span>
+    <div class="card-header-custom flex-wrap gap-2">
+        <h5 class="mb-0"><i class="bi bi-trophy-fill text-warning"></i> كشف نتائج المفاضلة — {{ selected_branch.name }}</h5>
+        <form method="GET" class="d-flex gap-2 flex-wrap">
+            <input type="hidden" name="branch_id" value="{{ selected_branch.id }}">
+            <input type="hidden" name="outcome" value="{{ selected_outcome }}">
+            <input type="text" name="q" value="{{ search_q }}" class="form-control form-control-sm" style="min-width: 220px;" placeholder="بحث بالاسم، القيد، المحافظة، الكلية...">
+            <button type="submit" class="btn btn-sm btn-university"><i class="bi bi-search"></i></button>
+            {% if search_q %}
+            <a href="?branch_id={{ selected_branch.id }}&outcome={{ selected_outcome }}" class="btn btn-sm btn-outline-secondary">مسح</a>
+            {% endif %}
+        </form>
     </div>
+
+    <!-- شريط التبويبات السريعة حسب نتيجة المفاضلة (قابل للسحب الجانبي) -->
+    <div class="px-3 pt-3 pb-2 border-bottom d-flex gap-2 hci-scroll-x">
+        <a href="?branch_id={{ selected_branch.id }}&outcome=all{% if search_q %}&q={{ search_q }}{% endif %}"
+           class="btn btn-sm {% if selected_outcome == 'all' %}btn-dark{% else %}btn-outline-secondary{% endif %}">
+            الكل ({{ outcome_counts.all }})
+        </a>
+        <a href="?branch_id={{ selected_branch.id }}&outcome=accepted{% if search_q %}&q={{ search_q }}{% endif %}"
+           class="btn btn-sm {% if selected_outcome == 'accepted' %}btn-success{% else %}btn-outline-success{% endif %}">
+            <i class="bi bi-check-circle"></i> المقبولون ({{ outcome_counts.accepted }})
+        </a>
+        <a href="?branch_id={{ selected_branch.id }}&outcome=waitlisted{% if search_q %}&q={{ search_q }}{% endif %}"
+           class="btn btn-sm {% if selected_outcome == 'waitlisted' %}btn-warning text-dark fw-bold{% else %}btn-outline-warning text-dark{% endif %}">
+            <i class="bi bi-hourglass-split"></i> قائمة الانتظار ({{ outcome_counts.waitlisted }})
+        </a>
+        <a href="?branch_id={{ selected_branch.id }}&outcome=rejected{% if search_q %}&q={{ search_q }}{% endif %}"
+           class="btn btn-sm {% if selected_outcome == 'rejected' %}btn-danger{% else %}btn-outline-danger{% endif %}">
+            <i class="bi bi-x-circle"></i> مرفوضو السعة ({{ outcome_counts.rejected }})
+        </a>
+        <a href="?branch_id={{ selected_branch.id }}&outcome=ineligible{% if search_q %}&q={{ search_q }}{% endif %}"
+           class="btn btn-sm {% if selected_outcome == 'ineligible' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">
+            <i class="bi bi-slash-circle"></i> مستبعدو الأهلية ({{ outcome_counts.ineligible }})
+        </a>
+    </div>
+
     <div class="table-responsive">
-        <table class="table table-hover align-middle">
-            <thead>
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
                 <tr>
                     <th>الترتيب</th>
                     <th>الطالب والطلب</th>
                     <th>الكلية والنظام</th>
-                    <th>البعد الجغرافي</th>
-                    <th>نقاط المعدل</th>
-                    <th>نقاط الكلية</th>
-                    <th>نقاط النظام</th>
-                    <th>المجموع النهائي</th>
-                    <th>نتيجة المفاضلة</th>
+                    <th>المحافظة (البعد)</th>
+                    <th>المعدل (نقاطه)</th>
+                    <th>الكلية / النظام</th>
+                    <th>المجموع</th>
+                    <th style="min-width: 250px;">القرار وتوضيح السبب</th>
                 </tr>
             </thead>
             <tbody>
                 {% for app in ranked_results %}
-                <tr>
+                <tr data-row-href="{% url 'student_full_detail' app.student_id %}">
                     <td>
-                        <span class="badge {% if forloop.counter <= 3 %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %} px-2 py-1">
-                            #{{ forloop.counter }}
+                        {% if app.admission_result and app.admission_result.rank_position < 9999 %}
+                        <span class="badge {% if app.admission_result.rank_position <= 10 %}bg-warning text-dark{% elif app.status == 'MERIT_APPROVED' %}bg-success-subtle text-success border{% else %}bg-light text-dark border{% endif %} px-2 py-1">
+                            #{{ app.admission_result.rank_position }}
                         </span>
+                        {% else %}
+                        <span class="badge bg-secondary-subtle text-secondary border">مستبعد</span>
+                        {% endif %}
                     </td>
                     <td>
                         <div class="fw-bold">
-                            <a href="{% url 'application_detail' app.id %}" class="text-decoration-none text-dark">{{ app.student_name }}</a>
+                            <a href="{% url 'application_detail' app.id %}" class="text-decoration-none">{{ app.student_name }}</a>
                         </div>
                         <div class="small text-muted"><code>{{ app.student_university_id }}</code> • <code>{{ app.application_number }}</code></div>
                     </td>
@@ -164,28 +205,56 @@
                             {% if app.study_system == 'GENERAL' %}نظام عام{% else %}نظام موازي{% endif %}
                         </span>
                     </td>
-                    <td class="small">{{ app.governorate }} <div class="fw-bold text-muted">{{ app.score_distance }}</div></td>
-                    <td class="small">{{ app.gpa }}% <div class="fw-bold text-muted">{{ app.score_gpa }}</div></td>
-                    <td class="fw-bold small">{{ app.score_college }}</td>
-                    <td class="fw-bold small">{{ app.score_system }}</td>
-                    <td><span class="badge bg-primary fs-6">{{ app.merit_score }}</span></td>
                     <td>
-                        {% if app.status == 'MERIT_APPROVED' %}
-                        <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle-fill"></i> مقبول مبدئياً</span>
+                        <div class="fw-bold">{{ app.governorate }}</div>
+                        {% if app.gov_km is not None %}
+                        <div class="small text-muted">{{ app.gov_km }} كم ({{ app.gov_pct }}%)</div>
+                        {% endif %}
+                        <strong class="text-success">{{ app.score_distance }} نقطة</strong>
+                    </td>
+                    <td class="small">
+                        <div>{{ app.gpa }}%</div>
+                        <strong class="text-muted">{{ app.score_gpa }} نقطة</strong>
+                    </td>
+                    <td class="small">
+                        <div>كلية: <strong>{{ app.score_college }}</strong></div>
+                        <div>نظام: <strong>{{ app.score_system }}</strong></div>
+                    </td>
+                    <td>
+                        <span class="badge {% if app.status == 'INELIGIBLE' %}bg-secondary{% elif app.status == 'REJECTED' %}bg-danger{% elif app.status == 'WAITLISTED' %}bg-warning text-dark{% else %}bg-primary{% endif %} fs-6">
+                            {{ app.merit_score }}
+                        </span>
+                    </td>
+                    <td class="cell-wrap">
+                        {% if app.status == 'INELIGIBLE' %}
+                        <span class="badge bg-secondary-subtle text-secondary border mb-1"><i class="bi bi-slash-circle"></i> مستبعد — غير مؤهل</span>
+                        <div class="small text-danger">{{ app.rejection_reason }}</div>
+                        {% elif app.status == 'REJECTED' %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle mb-1"><i class="bi bi-x-circle-fill"></i> مرفوض لاكتمال السعة</span>
+                        <div class="small text-muted">{{ app.rejection_reason }}</div>
+                        {% elif app.status == 'WAITLISTED' %}
+                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle mb-1"><i class="bi bi-hourglass-split"></i> قائمة انتظار احتياطية</span>
+                        <div class="small text-muted">{{ app.rejection_reason }}</div>
                         {% else %}
-                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle"><i class="bi bi-clock-history"></i> قائمة انتظار</span>
+                        <span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle-fill"></i> مقبول مبدئياً بالمفاضلة</span>
+                        <div class="small text-success mt-1">مُحال للفحص الطبي بمستشفى الجامعة</div>
                         {% endif %}
                     </td>
                 </tr>
                 {% empty %}
                 <tr>
-                    <td colspan="9" class="text-center py-5 text-muted">
-                        لا توجد نتائج مفاضلة مسجلة لهذا الفرع بعد. اضغط «تشغيل دفعة المفاضلة الرسمية» أعلاه لاحتساب الترتيب.
+                    <td colspan="8" class="text-center py-5 text-muted">
+                        لا توجد سجلات مطابقة للفلتر الحالي.
                     </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
+    </div>
+
+    <div class="px-3 py-2 border-top d-flex justify-content-between align-items-center flex-wrap gap-2 small text-muted">
+        <span><i class="bi bi-hand-index-thumb text-success"></i> انقر على صف أي طالب لعرض ملفه وتفاصيله الكاملة • اسحب للأسفل أو جانبياً لاستعراض السلسلة كاملة</span>
+        <strong>إجمالي المعروض في القائمة: {{ total_filtered_count }} متقدم</strong>
     </div>
 </div>
 {% endif %}

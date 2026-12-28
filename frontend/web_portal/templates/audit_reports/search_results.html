@@ -107,7 +107,7 @@
                     </thead>
                     <tbody>
                         {% for app in results.applications %}
-                        <tr>
+                        <tr data-row-href="{% url 'student_full_detail' app.student_id %}">
                             <td class="font-monospace fw-bold">{{ app.application_number }}</td>
                             <td class="fw-bold">{{ app.student_name }}</td>
                             <td>{{ app.student_university_id }}</td>
@@ -148,7 +148,7 @@
                     </thead>
                     <tbody>
                         {% for res in results.residencies %}
-                        <tr>
+                        <tr data-row-href="{% url 'student_full_detail' res.student_id %}">
                             <td class="fw-bold font-monospace">{{ res.student_university_id }}</td>
                             <td>{{ res.student_name }}</td>
                             <td>{{ res.branch.name }}</td>
@@ -182,7 +182,7 @@
                     </thead>
                     <tbody>
                         {% for c in results.cards %}
-                        <tr>
+                        <tr data-row-href="{% url 'student_full_detail' c.residency.student_id %}">
                             <td class="font-monospace fw-bold">{{ c.card_number }}</td>
                             <td>{{ c.residency.student_name }}</td>
                             <td>{{ c.residency.student_university_id }}</td>
@@ -215,7 +215,7 @@
                     </thead>
                     <tbody>
                         {% for v in results.violations %}
-                        <tr>
+                        <tr data-row-href="{% url 'student_full_detail' v.student_id %}">
                             <td>{{ v.id }}</td>
                             <td class="fw-bold">{{ v.student_name }}</td>
                             <td>{{ v.student_university_id }}</td>
@@ -248,7 +248,7 @@
                     </thead>
                     <tbody>
                         {% for ap in results.appeals %}
-                        <tr>
+                        <tr data-row-href="{% url 'student_full_detail' ap.student_id %}">
                             <td class="fw-bold">{{ ap.student.full_name }}</td>
                             <td><span class="badge bg-secondary">{{ ap.get_appeal_type_display }}</span></td>
                             <td>{{ ap.student_statement|truncatechars:60 }}</td>
