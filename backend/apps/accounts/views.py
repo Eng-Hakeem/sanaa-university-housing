@@ -97,8 +97,10 @@ def register_student_saar_view(request):
                 return redirect('student_portal_dashboard')
             messages.error(request, msg_or_app_no)
 
-    samples = list_saar_directory_samples()
+    reg_set = set(User.objects.values_list('username', flat=True))
+    samples = list_saar_directory_samples(registered_usernames=reg_set)
     return render(request, 'accounts/register_saar.html', {
+        'saar_directory': samples,
         'saar_cs_samples': samples['cs_batch'],
         'saar_other_samples': samples['other_colleges'],
         'saar_total_count': samples['total_count'],

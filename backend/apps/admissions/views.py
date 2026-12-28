@@ -35,16 +35,18 @@ from apps.saar.models import Student
 def saar_lookup_api_view(request):
     uid = (request.GET.get('university_id') or '').strip()
     if not uid:
-        return JsonResponse({'found': False, 'error': 'يرجى إدخال رقم القيد الجامعي.'})
+        return JsonResponse({'ok': False, 'found': False, 'error': 'يرجى إدخال رقم القيد الجامعي.'})
 
     already = User.objects.filter(username=uid).exists()
     rec = fetch_saar_student(uid)
     if not rec:
-        return JsonResponse({'found': False, 'error': f'رقم القيد ({uid}) غير مسجل في قاعدة بيانات نظام سار.'})
+        return JsonResponse({'ok': False, 'found': False, 'error': f'رقم القيد ({uid}) غير مسجل في قاعدة بيانات نظام سار.'})
 
     return JsonResponse({
+        'ok': True,
         'found': True,
         'already_registered': already,
+        'data': rec,
         'student': rec,
         'message': 'هذا الطالب لديه حساب مسجل مسبقاً؛ يمكنه تسجيل الدخول مباشرة.' if already else 'تمت المطابقة مع نظام سار بنجاح ✓',
     })
@@ -157,8 +159,10 @@ def student_full_detail_view(request, student_id: int):
 
 @login_required
 def create_application_view(request):
+    import json as _json
+    current_year = HousingYear.objects.filter(status=HousingYear.Status.OPEN).first() or HousingYear.objects.first()
     if request.method == 'POST':
-        uid = (request.POST.get('university_id') or '').strip()
+        uid = (request.POST.get('university_id') or request.POST.get('student_id') or '').strip()
         pw = request.POST.get('password') or '123456'
         ok, msg_or_app_no, new_user = register_student_via_saar(uid, pw, request.POST, request.FILES, request=request)
         if ok and new_user:
@@ -173,8 +177,19 @@ def create_application_view(request):
             return redirect('application_detail', app_id=app.id) if app else redirect('applications_list')
         messages.error(request, msg_or_app_no)
 
+    branches = list(HousingBranch.objects.filter(is_active=True))
+    branch_policies = {
+        str(b.id): {
+            'branch_type': b.branch_type,
+            'require_guardian': True,
+            'require_proxy': (b.branch_type == HousingBranch.BranchType.FEMALE),
+        }
+        for b in branches
+    }
     return render(request, 'admissions/create_application.html', {
-        'branches': HousingBranch.objects.filter(is_active=True),
+        'branches': branches,
+        'current_year': current_year,
+        'branch_policies_json': _json.dumps(branch_policies, ensure_ascii=False),
     })
 
 

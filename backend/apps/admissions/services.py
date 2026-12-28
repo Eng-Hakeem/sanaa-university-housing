@@ -317,12 +317,22 @@ def register_student_via_saar(university_id: str, password: str, form_data, file
     )
 
     sys_cfg = SystemConfiguration.get_solo()
+    f_front = (files_dict.get('doc_id_front') or files_dict.get('id_front_file') or files_dict.get('file_national_id')) if files_dict else None
+    f_back = (files_dict.get('doc_id_back') or files_dict.get('id_back_file')) if files_dict else None
+    f_selfie = (files_dict.get('doc_selfie_with_id') or files_dict.get('selfie_id_file')) if files_dict else None
+    f_uni = (files_dict.get('doc_uni_card') or files_dict.get('file_uni_card')) if files_dict else None
+    f_guard = files_dict.get('file_guardian_id') if files_dict else None
+
     doc_specs = [
-        ('ID_FRONT', 'البطاقة الشخصية — الوجه الأمامي', files_dict.get('id_front_file') if files_dict else None),
-        ('ID_BACK', 'البطاقة الشخصية — الوجه الخلفي', files_dict.get('id_back_file') if files_dict else None),
-        ('ID_SELFIE', 'صورة سيلفي للطالب مع البطاقة الشخصية', files_dict.get('selfie_id_file') if files_dict else None),
+        ('ID_FRONT', 'البطاقة الشخصية — الوجه الأمامي', f_front),
+        ('ID_BACK', 'البطاقة الشخصية — الوجه الخلفي', f_back),
+        ('ID_SELFIE', 'صورة سيلفي للطالب مع البطاقة الشخصية', f_selfie),
     ]
-    res_cert_file = files_dict.get('residence_cert_file') if files_dict else None
+    if f_uni:
+        doc_specs.append(('UNI_CARD', 'البطاقة الجامعية / إشعار القبول', f_uni))
+    if f_guard:
+        doc_specs.append(('GUARDIAN_ID', 'هوية ولي الأمر / التوكيل الشرعي', f_guard))
+    res_cert_file = (files_dict.get('residence_cert_file') or files_dict.get('doc_residence_cert')) if files_dict else None
     if sys_cfg.residence_cert_timing == SystemConfiguration.ResidenceCertTiming.AT_SUBMISSION or res_cert_file:
         doc_specs.append(('RESIDENCE_CERT', 'إفادة السكن الحالي المعتمدة (عاقل الحارة / المجلس المحلي)', res_cert_file))
 
