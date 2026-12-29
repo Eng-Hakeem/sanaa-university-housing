@@ -17,8 +17,11 @@ from apps.admissions.services import (
     compute_merit_scores,
     create_renewal_application,
     get_branch_freshmen_period_state,
+    get_branch_undecided_and_capacity_summary,
     get_governorate_distance_info_map,
     issue_final_admission,
+    manual_accept_application,
+    manual_reject_application,
     register_student_via_saar,
     request_extra_document,
     run_merit_batch_for_branch,
@@ -214,9 +217,22 @@ def application_detail_view(request, app_id: int):
                 request=request,
             )
             messages.success(request, msg) if ok else messages.error(request, msg)
-        elif act == 'approve_merit':
-            ok, msg = approve_merit_for_application(app, actor=request.user, request=request)
+        elif act in {'manual_accept', 'approve_merit'}:
+            ok, msg = manual_accept_application(
+                app,
+                note=request.POST.get('committee_note', ''),
+                actor=request.user,
+                request=request,
+            )
             messages.success(request, msg) if ok else messages.error(request, msg)
+        elif act == 'manual_reject':
+            ok, msg = manual_reject_application(
+                app,
+                reason=request.POST.get('reject_reason', ''),
+                actor=request.user,
+                request=request,
+            )
+            messages.warning(request, msg) if ok else messages.error(request, msg)
         elif act in {'resync_saar', 'manual_verify'}:
             if app.academic_snapshot:
                 app.academic_snapshot.is_verified_from_saar = True
@@ -237,9 +253,18 @@ def application_detail_view(request, app_id: int):
             request=request,
         )
 
+    adm_res = getattr(app, 'admission_result', None)
+    is_undecided = app.status in {
+        HousingApplication.Status.SUBMITTED,
+        HousingApplication.Status.DOCS_VERIFIED,
+        HousingApplication.Status.DOCS_RETURNED,
+        HousingApplication.Status.REVIEW_REQUIRED,
+    }
     return render(request, 'admissions/application_detail.html', {
         'application': app,
         'gate_status': app.gate_status,
+        'is_undecided': is_undecided,
+        'decision_outcome': adm_res.outcome if adm_res else '',
         'can_view_sensitive_contacts': True,
     })
 
@@ -400,12 +425,17 @@ def merit_ranking_view(request):
         b_rooms = Room.objects.filter(building__branch=b).count()
         b_k_rooms = Room.objects.filter(building__branch=b, room_number__contains='-K').count()
         p_state = get_branch_freshmen_period_state(year, b)
+        cap_info = get_branch_undecided_and_capacity_summary(year, b)
         stat_item = {
             'branch': b,
             'total_beds': b_total,
             'occupied_beds': b_occupied,
             'maintenance_beds': b_maint,
             'vacant_beds': b_vacant,
+            'manual_accepted_count': cap_info['manual_accepted_count'],
+            'manual_rejected_count': cap_info['manual_rejected_count'],
+            'undecided_count': cap_info['undecided_count'],
+            'remaining_seats_for_merit': cap_info['remaining_seats_for_merit'],
             'buildings_count': b_buildings,
             'rooms_count': b_rooms,
             'regular_rooms_count': max(0, b_rooms - b_k_rooms),
@@ -437,7 +467,8 @@ def merit_ranking_view(request):
     ]
     outcome_counts = {
         'all': base_qs.count(),
-        'eligible_competed': base_qs.exclude(status=HousingApplication.Status.INELIGIBLE).exclude(admission_result__outcome='REJECTED_DOCS').count(),
+        'manual_decided': base_qs.filter(admission_result__outcome__in=['MANUAL_COMMITTEE_APPROVED', 'MANUAL_COMMITTEE_REJECTED']).count(),
+        'eligible_competed': base_qs.exclude(status=HousingApplication.Status.INELIGIBLE).exclude(admission_result__outcome__in=['REJECTED_DOCS', 'MANUAL_COMMITTEE_APPROVED', 'MANUAL_COMMITTEE_REJECTED']).count(),
         'accepted': base_qs.filter(status__in=accepted_statuses).count(),
         'waitlisted': WaitlistEntry.objects.filter(academic_year=year, branch=sel_branch, is_active=True).count() if sel_branch else 0,
         'rejected': base_qs.filter(status=HousingApplication.Status.REJECTED).count(),
@@ -450,8 +481,10 @@ def merit_ranking_view(request):
     filtered_qs = base_qs.select_related('student', 'academic_snapshot', 'branch', 'admission_result')
     if outcome == 'accepted':
         filtered_qs = filtered_qs.filter(status__in=accepted_statuses)
+    elif outcome == 'manual_decided':
+        filtered_qs = filtered_qs.filter(admission_result__outcome__in=['MANUAL_COMMITTEE_APPROVED', 'MANUAL_COMMITTEE_REJECTED'])
     elif outcome == 'eligible_competed':
-        filtered_qs = filtered_qs.exclude(status=HousingApplication.Status.INELIGIBLE).exclude(admission_result__outcome='REJECTED_DOCS')
+        filtered_qs = filtered_qs.exclude(status=HousingApplication.Status.INELIGIBLE).exclude(admission_result__outcome__in=['REJECTED_DOCS', 'MANUAL_COMMITTEE_APPROVED', 'MANUAL_COMMITTEE_REJECTED'])
     elif outcome == 'rejected':
         filtered_qs = filtered_qs.filter(status=HousingApplication.Status.REJECTED)
     elif outcome == 'ineligible':

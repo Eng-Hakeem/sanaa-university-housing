@@ -560,6 +560,202 @@ def verify_or_reject_document(doc: Document, action: str, reject_reason: str = '
     return True, f'تمت إعادة الوثيقة ({doc.title}) للطالب لإعادة رفعها.'
 
 
+def get_branch_undecided_and_capacity_summary(year: HousingYear | None, branch: HousingBranch | None) -> dict:
+    """
+    Calculates how many seats are left for Automated Merit after subtracting students
+    already accepted manually by the Admissions Committee, and counts undecided applicants.
+    """
+    from apps.housing.models import Bed
+    if not year or not branch:
+        return {
+            'vacant_beds': 0,
+            'manual_accepted_count': 0,
+            'manual_rejected_count': 0,
+            'undecided_count': 0,
+            'remaining_seats_for_merit': 0,
+        }
+
+    vacant_beds = Bed.objects.filter(room__building__branch=branch, status=Bed.Status.AVAILABLE).count()
+    base_freshmen = HousingApplication.objects.filter(
+        academic_year=year,
+        branch=branch,
+        application_type=HousingApplication.AppType.FRESHMAN,
+    ).exclude(residency__isnull=False)
+
+    manual_accepted_count = base_freshmen.filter(
+        admission_result__outcome='MANUAL_COMMITTEE_APPROVED',
+        status__in=[
+            HousingApplication.Status.MERIT_APPROVED,
+            HousingApplication.Status.MEDICAL_REVIEW_REQUIRED,
+            HousingApplication.Status.SECURITY_PENDING,
+            HousingApplication.Status.PAYMENT_PENDING,
+            HousingApplication.Status.READY_FOR_FINAL,
+            HousingApplication.Status.FINAL_APPROVED,
+        ],
+    ).count()
+    manual_rejected_count = base_freshmen.filter(
+        admission_result__outcome='MANUAL_COMMITTEE_REJECTED',
+        status=HousingApplication.Status.REJECTED,
+    ).count()
+    undecided_count = base_freshmen.filter(
+        status__in=[
+            HousingApplication.Status.SUBMITTED,
+            HousingApplication.Status.DOCS_VERIFIED,
+            HousingApplication.Status.DOCS_RETURNED,
+            HousingApplication.Status.REVIEW_REQUIRED,
+        ]
+    ).count()
+
+    return {
+        'vacant_beds': vacant_beds,
+        'manual_accepted_count': manual_accepted_count,
+        'manual_rejected_count': manual_rejected_count,
+        'undecided_count': undecided_count,
+        'remaining_seats_for_merit': max(0, vacant_beds - manual_accepted_count),
+    }
+
+
+@transaction.atomic
+def manual_accept_application(app: HousingApplication, note: str = '', actor=None, request=None) -> tuple[bool, str]:
+    """
+    Scenario 2 (Manual Committee Decision):
+    Allows the Admissions Committee to review a student's application & documents and
+    accept them manually (provisional acceptance -> referred to Hospital medical exam).
+    Once decided manually, this student is excluded from any subsequent automated merit run,
+    and 1 seat is reserved from the branch's remaining freshmen capacity.
+    """
+    if app.status in {
+        HousingApplication.Status.MERIT_APPROVED,
+        HousingApplication.Status.SECURITY_PENDING,
+        HousingApplication.Status.PAYMENT_PENDING,
+        HousingApplication.Status.READY_FOR_FINAL,
+        HousingApplication.Status.FINAL_APPROVED,
+        HousingApplication.Status.BED_ALLOCATED,
+    }:
+        return False, 'هذا الطلب مقبول مسبقاً وتم تحديد مصيره.'
+
+    elig_reasons = evaluate_automatic_eligibility(app)
+    if elig_reasons:
+        return False, 'لا يمكن قبول الطالب لعدم استيفاء شروط الأهلية الأساسية: ' + '؛ '.join(elig_reasons)
+
+    cap = get_branch_undecided_and_capacity_summary(app.academic_year, app.branch)
+    if cap['remaining_seats_for_merit'] <= 0:
+        return False, f'اكتملت جميع المقاعد الشاغرة المتاحة في ({app.branch.name}) ولا توجد شواغر متبقية.'
+
+    # Auto-approve uploaded pending identity documents upon committee manual acceptance
+    now = timezone.now()
+    for d in app.documents.filter(status=Document.Status.PENDING):
+        d.status = Document.Status.APPROVED
+        d.reject_reason = ''
+        d.save(update_fields=['status', 'reject_reason'])
+        av = d.active_version
+        if av:
+            av.reviewed_by = actor
+            av.reviewed_at = now
+            av.save(update_fields=['reviewed_by', 'reviewed_at'])
+
+    if app.documents.filter(status__in=[Document.Status.REJECTED, Document.Status.REQUIRED_EXTRA]).exists():
+        return False, 'توجد وثيقة مرفوضة أو مستند إضافي مطلوب لم يرفعه الطالب بعد؛ اعتمد الوثيقة أولاً قبل القبول.'
+
+    scores = compute_merit_scores(app)
+    prev = app.status
+    app.merit_approved = True
+    app.status = HousingApplication.Status.MERIT_APPROVED
+    app.rejection_reason = ''
+    app.save(update_fields=['merit_approved', 'status', 'rejection_reason', 'updated_at'])
+
+    AdmissionResult.objects.update_or_create(
+        application=app,
+        defaults={
+            'batch': None,
+            'is_eligible': True,
+            'rank_position': 0,
+            'total_score': Decimal(str(scores['total'])),
+            'outcome': 'MANUAL_COMMITTEE_APPROVED',
+            'decided_by': actor,
+        },
+    )
+    clean_note = (note or 'مراجعة واعتماد يدوي مباشر من لجنة القبول').strip()
+    ApplicationStatusHistory.objects.create(
+        application=app,
+        from_status=prev,
+        to_status=HousingApplication.Status.MERIT_APPROVED,
+        actor=actor,
+        actor_role=actor.get_roles_display() if actor else 'لجنة القبول',
+        reason=f'قبول مبدئي يدوي بقرار لجنة القبول ({clean_note}) وإحالة الملف للفحص الطبي.',
+    )
+
+    sys_cfg = SystemConfiguration.get_solo()
+    if sys_cfg.residence_cert_timing == SystemConfiguration.ResidenceCertTiming.AFTER_MERIT:
+        if not app.documents.filter(doc_type='RESIDENCE_CERT').exists():
+            Document.objects.create(
+                application=app,
+                doc_type='RESIDENCE_CERT',
+                title='إفادة السكن الحالي المعتمدة (من عاقل الحارة / المجلس المحلي)',
+                status=Document.Status.REQUIRED_EXTRA,
+                reject_reason='مطلوب بعد القبول المبدئي للتأكد من مكان الإقامة الفعلي قبل اعتماد القبول النهائي.',
+            )
+
+    notify_student(
+        app.student,
+        f'مبارك! قبول مبدئي بقرار لجنة القبول ({app.application_number})',
+        'تمت مراجعة ملفك وقبولك مبدئياً من لجنة القبول، وأُحيل ملفك إلى مستشفى الجامعة لإجراء الفحص الطبي.',
+        related_model='HousingApplication',
+        related_id=app.id,
+    )
+    log_audit(actor, 'قبول مبدئي يدوي بقرار لجنة القبول', f'{app.application_number} — {clean_note}', 'HousingApplication', app.id, branch=app.branch, request=request)
+    return True, f'تم اعتماد القبول اليدوي للطالب ({app.student.full_name}) وإحالته للفحص الطبي (ولن يدخل في المفاضلة الآلية) ✓'
+
+
+@transaction.atomic
+def manual_reject_application(app: HousingApplication, reason: str, actor=None, request=None) -> tuple[bool, str]:
+    """
+    Scenario 2 (Manual Committee Decision):
+    Allows the Admissions Committee to reject an application manually with a documented reason.
+    Once rejected manually, the student's fate is decided (excluded from automated merit) and they can appeal.
+    """
+    clean_reason = (reason or '').strip()
+    if not clean_reason:
+        return False, 'يرجى كتابة سبب رفض الطلب بوضوح لإشعار الطالب به.'
+    if app.status in {HousingApplication.Status.FINAL_APPROVED, HousingApplication.Status.BED_ALLOCATED}:
+        return False, 'لا يمكن رفض طلب تم اعتماده نهائياً أو تخصيص سرير له.'
+
+    prev = app.status
+    app.merit_approved = False
+    app.status = HousingApplication.Status.REJECTED
+    app.rejection_reason = f'قرار لجنة القبول (رفض يدوي): {clean_reason} — يحق لك تقديم تظلم رسمي خلال 5 أيام.'
+    app.save(update_fields=['merit_approved', 'status', 'rejection_reason', 'updated_at'])
+
+    AdmissionResult.objects.update_or_create(
+        application=app,
+        defaults={
+            'batch': None,
+            'is_eligible': False,
+            'rank_position': 9997,
+            'total_score': app.merit_score,
+            'outcome': 'MANUAL_COMMITTEE_REJECTED',
+            'decided_by': actor,
+        },
+    )
+    ApplicationStatusHistory.objects.create(
+        application=app,
+        from_status=prev,
+        to_status=HousingApplication.Status.REJECTED,
+        actor=actor,
+        actor_role=actor.get_roles_display() if actor else 'لجنة القبول',
+        reason=app.rejection_reason,
+    )
+    notify_student(
+        app.student,
+        f'قرار لجنة القبول بشأن طلبك ({app.application_number})',
+        app.rejection_reason,
+        related_model='HousingApplication',
+        related_id=app.id,
+    )
+    log_audit(actor, 'رفض طلب تسكين يدوياً من لجنة القبول', f'{app.application_number} — {clean_reason}', 'HousingApplication', app.id, reason=clean_reason, branch=app.branch, request=request)
+    return True, f'تم رفض طلب ({app.student.full_name}) يدوياً وتوثيق السبب وإشعار الطالب ✓'
+
+
 @transaction.atomic
 def request_extra_document(app: HousingApplication, title: str, instructions: str, actor=None, request=None) -> tuple[bool, str]:
     clean_title = (title or 'مستند إثبات إضافي').strip()
@@ -745,9 +941,14 @@ def run_merit_batch_for_branch(
     pol = AdmissionPolicy.objects.filter(academic_year=year, branch=branch).order_by('-is_frozen', '-version').first()
     elig = EligibilityPolicy.objects.filter(academic_year=year, branch=branch).order_by('-is_frozen', '-version').first()
 
+    cap_summary = get_branch_undecided_and_capacity_summary(year, branch)
+    net_remaining_seats = cap_summary['remaining_seats_for_merit']
     if seats_limit is None:
-        seats_limit = Bed.objects.filter(room__building__branch=branch, status=Bed.Status.AVAILABLE).count()
+        seats_limit = net_remaining_seats
+    elif not force_seed_reset:
+        seats_limit = min(seats_limit, net_remaining_seats)
 
+    # المفاضلة الآلية تجري حصرياً للطلاب الذين لم يتم تحديد مصيرهم يدوياً بعد!
     allowed_statuses = [
         HousingApplication.Status.DOCS_VERIFIED,
         HousingApplication.Status.SUBMITTED,
@@ -769,6 +970,7 @@ def run_merit_batch_for_branch(
             status__in=allowed_statuses,
         )
         .exclude(residency__isnull=False)
+        .exclude(admission_result__outcome__in=['MANUAL_COMMITTEE_APPROVED', 'MANUAL_COMMITTEE_REJECTED'])
         .select_related('student', 'academic_snapshot', 'bonus_criterion')
         .prefetch_related('documents')
     )

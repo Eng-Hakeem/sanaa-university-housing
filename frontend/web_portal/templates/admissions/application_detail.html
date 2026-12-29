@@ -67,6 +67,93 @@
 </div>
 {% endif %}
 
+{% if is_undecided %}
+<!-- لوحة قرار لجنة القبول اليدوي المباشر (السيناريو الثاني: قبول يدوي / رفض يدوي / طلب وثائق إضافية) -->
+<div class="card-custom p-3 p-sm-4 mb-4 border-start border-4 border-success">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h5 class="fw-bold text-success mb-1">
+                <i class="bi bi-person-check-fill me-1"></i> قرار لجنة القبول اليدوي المباشر (قبل المفاضلة أو بديلاً عنها)
+            </h5>
+            <div class="text-muted">
+                يمكن للجنة القبول حسم هذا الطلب يدوياً الآن (قبول مبدئي مباشر، أو رفض مسبب، أو طلب وثائق إضافية). بمجرد حسم مصيره يدوياً يُحفظ قراره ولا يدخل في المفاضلة الآلية.
+            </div>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <form method="POST" action="{% url 'application_detail' application.id %}" class="d-inline" data-hci-confirm="هل تؤكد قبول الطالب ({{ application.student_name }}) يدوياً وإحالته للفحص الطبي؟ سيتم حجز مقعد له واستثناؤه من المفاضلة الآلية.">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="manual_accept">
+                <button type="submit" class="btn btn-success fw-bold">
+                    <i class="bi bi-check2-circle"></i> قبول الطلب يدوياً
+                </button>
+            </form>
+            <button type="button" class="btn btn-warning text-dark fw-bold" data-bs-toggle="collapse" data-bs-target="#committeeExtraDocPanel">
+                <i class="bi bi-file-earmark-plus"></i> طلب وثائق أخرى
+            </button>
+            <button type="button" class="btn btn-outline-danger fw-bold" data-bs-toggle="collapse" data-bs-target="#committeeRejectPanel">
+                <i class="bi bi-x-circle"></i> رفض الطلب يدوياً
+            </button>
+        </div>
+    </div>
+
+    <div class="collapse mt-3" id="committeeExtraDocPanel">
+        <form method="POST" action="{% url 'application_detail' application.id %}" class="p-3 rounded-3 border border-warning bg-warning bg-opacity-10">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="request_extra_doc">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-5">
+                    <label class="form-label fw-bold mb-1">اسم الوثيقة أو الإثبات الإضافي المطلوب</label>
+                    <input type="text" name="extra_doc_title" list="extraDocSuggestions" class="form-control" placeholder="مثال: صورة أوضح للبطاقة / إثبات سكن..." required>
+                </div>
+                <div class="col-12 col-md-5">
+                    <label class="form-label fw-bold mb-1">تعليمات وملاحظة اللجنة للطالب</label>
+                    <input type="text" name="extra_doc_instructions" class="form-control" placeholder="اشرح للطالب المطلوب إرفاقه بوضوح..." required>
+                </div>
+                <div class="col-12 col-md-2">
+                    <button type="submit" class="btn btn-warning text-dark fw-bold w-100"><i class="bi bi-send"></i> إرسال الطلب</button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="collapse mt-3" id="committeeRejectPanel">
+        <form method="POST" action="{% url 'application_detail' application.id %}" class="p-3 rounded-3 border border-danger bg-danger bg-opacity-10" data-hci-confirm="هل تؤكد رفض طلب هذا الطالب يدوياً وإشعاره بالسبب؟">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="manual_reject">
+            <div class="row g-2 align-items-end">
+                <div class="col-12 col-md-9">
+                    <label class="form-label fw-bold text-danger mb-1">سبب رفض الطلب يدوياً (يظهر للطالب في الإشعار وبوابة التظلم)</label>
+                    <input type="text" name="reject_reason" class="form-control" placeholder="اكتب سبب الرفض الرسمي..." required>
+                </div>
+                <div class="col-12 col-md-3">
+                    <button type="submit" class="btn btn-danger fw-bold w-100"><i class="bi bi-x-octagon"></i> تأكيد الرفض اليدوي</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% else %}
+<div class="card-custom p-3 mb-4 border-start border-4 {% if application.status == 'REJECTED' or application.status == 'INELIGIBLE' %}border-danger{% else %}border-primary{% endif %}">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+            <strong><i class="bi bi-patch-check-fill me-1"></i> حالة حسم الطلب:</strong>
+            {% if decision_outcome == 'MANUAL_COMMITTEE_APPROVED' %}
+            <span class="badge bg-success ms-1">مقبول يدوياً بقرار لجنة القبول (مستثنى من المفاضلة الآلية)</span>
+            {% elif decision_outcome == 'MANUAL_COMMITTEE_REJECTED' %}
+            <span class="badge bg-danger ms-1">مرفوض يدوياً بقرار لجنة القبول (مستثنى من المفاضلة الآلية)</span>
+            {% elif application.status == 'INELIGIBLE' %}
+            <span class="badge bg-secondary ms-1">مرفوض آلياً لعدم استيفاء شروط الأهلية</span>
+            {% else %}
+            <span class="badge bg-primary ms-1">تم حسم مصير الطلب ({{ application.get_status_display }})</span>
+            {% endif %}
+            {% if application.rejection_reason %}
+            <div class="text-danger mt-1">{{ application.rejection_reason }}</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <ul class="nav nav-pills gap-2 mb-3 bg-white p-2 rounded-3 border" id="appDetailTabs" role="tablist">
     <li class="nav-item" role="presentation">
         <button class="nav-link active fw-bold small" id="tab-docs-btn" data-bs-toggle="pill" data-bs-target="#tab-docs" type="button" role="tab">

@@ -50,20 +50,20 @@
 
             <div class="row g-2 text-center bg-light rounded-3 p-3 border mb-3">
                 <div class="col-6 col-sm-3 border-end">
-                    <div class="text-muted fw-bold">إجمالي الأسرة</div>
-                    <div class="fw-bold fs-5 mt-1">{{ item.total_beds }}</div>
+                    <div class="text-muted fw-bold">شواغر الفرع</div>
+                    <div class="fw-bold fs-5 text-dark mt-1">{{ item.vacant_beds }}</div>
                 </div>
                 <div class="col-6 col-sm-3 border-end">
-                    <div class="text-muted fw-bold">المسكنون القدامى</div>
-                    <div class="fw-bold fs-5 text-secondary mt-1">{{ item.occupied_beds }}</div>
+                    <div class="text-muted fw-bold">قُبلوا يدوياً</div>
+                    <div class="fw-bold fs-5 text-info mt-1">{{ item.manual_accepted_count }}</div>
                 </div>
                 <div class="col-6 col-sm-3 border-end">
-                    <div class="text-muted fw-bold">شواغر المستجدين</div>
-                    <div class="fw-bold fs-5 text-success mt-1">{{ item.vacant_beds }}</div>
+                    <div class="text-muted fw-bold">صافي مقاعد المفاضلة</div>
+                    <div class="fw-bold fs-5 text-success mt-1">{{ item.remaining_seats_for_merit }}</div>
                 </div>
                 <div class="col-6 col-sm-3">
-                    <div class="text-muted fw-bold">متقدمو المستجدين</div>
-                    <div class="fw-bold fs-5 text-primary mt-1">{{ item.pending_count }}</div>
+                    <div class="text-muted fw-bold">لم يُحدد مصيرهم</div>
+                    <div class="fw-bold fs-5 text-primary mt-1">{{ item.undecided_count }}</div>
                 </div>
             </div>
 
@@ -104,9 +104,9 @@
                     {% csrf_token %}
                     <input type="hidden" name="branch_id" value="{{ b.id }}">
                     <input type="hidden" name="action" value="run_merit">
-                    <div class="input-group input-group-sm" style="width: 155px;" title="عدد المقاعد المتاحة للمفاضلة">
-                        <span class="input-group-text">السعة</span>
-                        <input type="number" name="available_seats" class="form-control fw-bold text-center" value="{{ item.vacant_beds }}" min="1" max="5000">
+                    <div class="input-group input-group-sm" style="width: 155px;" title="صافي المقاعد المتبقية بعد خصم المقبولين يدوياً">
+                        <span class="input-group-text">المتبقي</span>
+                        <input type="number" name="available_seats" class="form-control fw-bold text-center" value="{{ item.remaining_seats_for_merit }}" min="1" max="{{ item.remaining_seats_for_merit }}">
                     </div>
                     <button type="submit" class="btn btn-sm btn-university">
                         <i class="bi bi-play-circle-fill"></i> اعتماد المفاضلة الموحدة (لمرة واحدة)
@@ -183,6 +183,10 @@
            class="btn btn-sm {% if selected_outcome == 'ineligible' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">
             <i class="bi bi-slash-circle"></i> المرفوضون آلياً لعدم الأهلية ({{ outcome_counts.ineligible }})
         </a>
+        <a href="?branch_id={{ selected_branch.id }}&outcome=manual_decided{% if search_q %}&q={{ search_q }}{% endif %}"
+           class="btn btn-sm {% if selected_outcome == 'manual_decided' %}btn-info text-dark fw-bold{% else %}btn-outline-info text-dark{% endif %}">
+            <i class="bi bi-person-check-fill"></i> حُسموا يدوياً باللجنة ({{ outcome_counts.manual_decided }})
+        </a>
         <a href="?branch_id={{ selected_branch.id }}&outcome=all{% if search_q %}&q={{ search_q }}{% endif %}"
            class="btn btn-sm {% if selected_outcome == 'all' %}btn-dark{% else %}btn-outline-secondary{% endif %}">
             الكل ({{ outcome_counts.all }})
@@ -207,7 +211,11 @@
                 {% for app in ranked_results %}
                 <tr data-row-href="{% url 'student_full_detail' app.student_id %}">
                     <td>
-                        {% if app.admission_result and app.admission_result.rank_position < 9990 %}
+                        {% if app.admission_result and app.admission_result.outcome == 'MANUAL_COMMITTEE_APPROVED' %}
+                        <span class="badge bg-info-subtle text-dark border px-2 py-1">قبول يدوي</span>
+                        {% elif app.admission_result and app.admission_result.outcome == 'MANUAL_COMMITTEE_REJECTED' %}
+                        <span class="badge bg-danger-subtle text-danger border px-2 py-1">رفض يدوي</span>
+                        {% elif app.admission_result and app.admission_result.rank_position > 0 and app.admission_result.rank_position < 9990 %}
                         <span class="badge {% if app.admission_result.rank_position <= 10 %}bg-warning text-dark{% elif app.status == 'MERIT_APPROVED' %}bg-success-subtle text-success border{% else %}bg-light text-dark border{% endif %} px-2 py-1">
                             #{{ app.admission_result.rank_position }}
                         </span>
@@ -249,7 +257,13 @@
                         </span>
                     </td>
                     <td class="cell-wrap">
-                        {% if app.status == 'INELIGIBLE' %}
+                        {% if app.admission_result and app.admission_result.outcome == 'MANUAL_COMMITTEE_APPROVED' %}
+                        <span class="badge bg-info-subtle text-dark border border-info mb-1"><i class="bi bi-person-check-fill"></i> مقبول يدوياً بقرار لجنة القبول</span>
+                        <div class="small text-success">حُسم مصيره يدوياً ومُحال للفحص الطبي (مستثنى من المفاضلة)</div>
+                        {% elif app.admission_result and app.admission_result.outcome == 'MANUAL_COMMITTEE_REJECTED' %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle mb-1"><i class="bi bi-person-x-fill"></i> مرفوض يدوياً بقرار لجنة القبول</span>
+                        <div class="small text-danger">{{ app.rejection_reason }}</div>
+                        {% elif app.status == 'INELIGIBLE' %}
                         <span class="badge bg-secondary-subtle text-secondary border mb-1"><i class="bi bi-slash-circle"></i> مرفوض آلياً — غير مؤهل للسكن</span>
                         <div class="small text-danger">{{ app.rejection_reason }}</div>
                         {% elif app.admission_result and app.admission_result.outcome == 'REJECTED_DOCS' %}
