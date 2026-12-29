@@ -402,6 +402,17 @@
                         <label class="form-label small fw-bold">العنوان الدائم بالتفصيل (المديرية / العزلة / الحي) <span class="text-danger">*</span></label>
                         <input type="text" name="address" id="inp_address" class="form-control" required>
                     </div>
+                    <div class="col-md-7">
+                        <label class="form-label small fw-bold">هل يوجد لديك قريب من الدرجة الأولى مقيم في أمانة العاصمة / صنعاء؟ <span class="text-danger">*</span></label>
+                        <select name="has_local_first_degree_relative" id="inp_local_rel" class="form-select" onchange="document.getElementById('localRelDetailBox').classList.toggle('d-none', this.value !== '1')">
+                            <option value="0" selected>لا — لا يوجد لدي قريب من الدرجة الأولى مقيم في صنعاء</option>
+                            <option value="1">نعم — يوجد لدي قريب من الدرجة الأولى مقيم في صنعاء</option>
+                        </select>
+                    </div>
+                    <div class="col-md-5 d-none" id="localRelDetailBox">
+                        <label class="form-label small fw-bold">صلة القرابة ومكان سكنه في صنعاء</label>
+                        <input type="text" name="local_relative_details" class="form-control" placeholder="مثال: أب / أخ شقيق مقيم في حي...">
+                    </div>
                 </div>
 
                 <div class="p-3 bg-light border rounded-3 mb-4">

@@ -108,10 +108,12 @@ class PaymentVoucher(models.Model):
 
 class Appeal(models.Model):
     class AppealType(models.TextChoices):
-        MERIT = 'MERIT', 'تظلم من نتيجة المفاضلة / الأهلية'
+        ELIGIBILITY = 'ELIGIBILITY', 'تظلم من الرفض الآلي للأهلية (الإقامة / قريب درجة أولى)'
+        DOCUMENTS = 'DOCUMENTS', 'تظلم من الرفض لعدم استيفاء الوثائق'
+        MERIT = 'MERIT', 'تظلم من عدم القبول في المفاضلة / اكتمال السعة'
         MEDICAL = 'MEDICAL', 'تظلم من قرار الفحص الطبي'
         SECURITY = 'SECURITY', 'تظلم من القرار الأمني'
-        VIOLATION = 'VIOLATION', 'تظلم من مخالفة أو غرامة'
+        VIOLATION = 'VIOLATION', 'تظلم من مخالفة أو غرامة إدارية'
 
     class Status(models.TextChoices):
         PENDING = 'PENDING', 'قيد النظر لدى شؤون الطلاب'

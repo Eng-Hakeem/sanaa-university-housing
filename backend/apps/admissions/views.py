@@ -13,8 +13,10 @@ from apps.accounts.models import User
 from apps.admissions.models import AdmissionResult, Document, DocumentVersion, HousingApplication, RankingBatch, WaitlistEntry
 from apps.admissions.services import (
     approve_merit_for_application,
+    close_freshmen_period_for_branch,
     compute_merit_scores,
     create_renewal_application,
+    get_branch_freshmen_period_state,
     get_governorate_distance_info_map,
     issue_final_admission,
     register_student_via_saar,
@@ -347,25 +349,36 @@ def merit_ranking_view(request):
     vacant = Bed.objects.filter(room__building__branch=sel_branch, status=Bed.Status.AVAILABLE).count() if sel_branch else 0
 
     if request.method == 'POST' and sel_branch:
+        post_action = (request.POST.get('action') or 'run_merit').strip()
+        if post_action == 'close_period':
+            close_freshmen_period_for_branch(year, sel_branch, actor=request.user, request=request)
+            messages.success(
+                request,
+                f'تم إغلاق فترة التقديم للمستجدين في ({sel_branch.name}) رسمياً؛ يمكنك الآن اعتماد وتنفيذ المفاضلة الموحدة (لمرة واحدة فقط) ✓',
+            )
+            return redirect(f'/admissions/merit-ranking/?branch_id={sel_branch.id}')
+
         seats_raw = (request.POST.get('available_seats') or '').strip()
         seats = int(seats_raw) if seats_raw.isdigit() and int(seats_raw) > 0 else vacant
         wl_raw = (request.POST.get('waitlist_quota') or '').strip()
         wl_quota = int(wl_raw) if wl_raw.isdigit() and int(wl_raw) >= 0 else 150
-        batch = run_merit_batch_for_branch(
-            sel_branch,
-            seats_limit=seats,
-            waitlist_quota=wl_quota,
-            actor=request.user,
-            request=request,
-        )
-        messages.success(
-            request,
-            f'تم تنفيذ محرك المفاضلة الآلي على ({batch.total_candidates}) متقدم في ({batch.execution_ms} مللي ثانية): '
-            f'قبول مبدئي ({batch.accepted_count} — عتبة القبول: {batch.cutoff_score}) • '
-            f'قائمة انتظار ({batch.waitlisted_count}) • '
-            f'مرفوضو السعة ({batch.rejected_count}) • '
-            f'مستبعدو الأهلية ({batch.ineligible_count})، وتم إرسال الإشعارات آلياً ✓',
-        )
+        try:
+            batch = run_merit_batch_for_branch(
+                sel_branch,
+                seats_limit=seats,
+                waitlist_quota=wl_quota,
+                actor=request.user,
+                request=request,
+            )
+            messages.success(
+                request,
+                f'تم تنفيذ واعتماد المفاضلة الرسمية الموحدة لفرع ({sel_branch.name}) لمرة واحدة نهائياً على ({batch.total_candidates}) متقدم مؤهل في ({batch.execution_ms} مللي ثانية): '
+                f'مقبول ({batch.accepted_count} — عتبة القبول: {batch.cutoff_score}) • '
+                f'مرفوض بسبب السعة/الوثائق ({batch.rejected_count}) • '
+                f'مرفوض آلياً لعدم الأهلية ({batch.ineligible_count}) ✓',
+            )
+        except ValueError as exc:
+            messages.error(request, str(exc))
         return redirect(f'/admissions/merit-ranking/?branch_id={sel_branch.id}')
 
     branches_stats = []
@@ -386,6 +399,7 @@ def merit_ranking_view(request):
         b_buildings = b.buildings.count()
         b_rooms = Room.objects.filter(building__branch=b).count()
         b_k_rooms = Room.objects.filter(building__branch=b, room_number__contains='-K').count()
+        p_state = get_branch_freshmen_period_state(year, b)
         stat_item = {
             'branch': b,
             'total_beds': b_total,
@@ -398,7 +412,10 @@ def merit_ranking_view(request):
             'k_rooms_count': b_k_rooms,
             'policy': b_pol,
             'eligibility_policy': b_elig,
-            'latest_batch': b_batch,
+            'latest_batch': p_state['locked_batch'] or b_batch,
+            'is_period_open': p_state['is_period_open'],
+            'is_merit_locked': p_state['is_merit_locked'],
+            'period_obj': p_state['period'],
             'pending_count': b_freshmen_cnt,
         }
         branches_stats.append(stat_item)
@@ -420,8 +437,9 @@ def merit_ranking_view(request):
     ]
     outcome_counts = {
         'all': base_qs.count(),
+        'eligible_competed': base_qs.exclude(status=HousingApplication.Status.INELIGIBLE).exclude(admission_result__outcome='REJECTED_DOCS').count(),
         'accepted': base_qs.filter(status__in=accepted_statuses).count(),
-        'waitlisted': base_qs.filter(status=HousingApplication.Status.WAITLISTED).count(),
+        'waitlisted': WaitlistEntry.objects.filter(academic_year=year, branch=sel_branch, is_active=True).count() if sel_branch else 0,
         'rejected': base_qs.filter(status=HousingApplication.Status.REJECTED).count(),
         'ineligible': base_qs.filter(status=HousingApplication.Status.INELIGIBLE).count(),
     }
@@ -432,8 +450,8 @@ def merit_ranking_view(request):
     filtered_qs = base_qs.select_related('student', 'academic_snapshot', 'branch', 'admission_result')
     if outcome == 'accepted':
         filtered_qs = filtered_qs.filter(status__in=accepted_statuses)
-    elif outcome == 'waitlisted':
-        filtered_qs = filtered_qs.filter(status=HousingApplication.Status.WAITLISTED)
+    elif outcome == 'eligible_competed':
+        filtered_qs = filtered_qs.exclude(status=HousingApplication.Status.INELIGIBLE).exclude(admission_result__outcome='REJECTED_DOCS')
     elif outcome == 'rejected':
         filtered_qs = filtered_qs.filter(status=HousingApplication.Status.REJECTED)
     elif outcome == 'ineligible':
@@ -448,7 +466,7 @@ def merit_ranking_view(request):
             | Q(academic_snapshot__college__icontains=q)
         )
 
-    filtered_qs = filtered_qs.order_by('admission_result__rank_position', '-merit_score', '-score_distance', 'id')
+    filtered_qs = filtered_qs.order_by('admission_result__rank_position', '-merit_score', 'submitted_at', 'id')
     ranked_list = list(filtered_qs)
     total_filtered_count = len(ranked_list)
     gov_info_map, max_km = get_governorate_distance_info_map()

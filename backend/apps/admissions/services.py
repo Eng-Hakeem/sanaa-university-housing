@@ -24,6 +24,7 @@ from apps.core.models import SystemConfiguration
 from apps.core.services import log_audit, notify_staff, notify_student
 from apps.governance.models import (
     AdmissionPolicy,
+    ApplicationPeriod,
     CollegeScoringRule,
     EligibilityPolicy,
     GovernorateScoringRule,
@@ -108,6 +109,129 @@ def _load_dynamic_scoring_tables() -> tuple[dict, list[tuple[str, int]], set[str
     else:
         col_list = list(COLLEGE_PRIORITY_SCORES.items())
     return gov_map, col_list, local_excluded
+
+
+def get_branch_freshmen_period_state(year: HousingYear | None, branch: HousingBranch | None) -> dict:
+    """
+    Checks whether the freshmen application period for this branch is still open,
+    and whether the one-time official merit ranking has already been executed & locked.
+    """
+    from django.db.models import Q
+    if not year or not branch:
+        return {'is_period_open': False, 'period': None, 'is_merit_locked': False, 'locked_batch': None}
+
+    period = (
+        ApplicationPeriod.objects.filter(
+            academic_year=year,
+            target_audience__in=[ApplicationPeriod.Audience.FRESHMEN, ApplicationPeriod.Audience.ALL],
+        )
+        .filter(Q(branch=branch) | Q(branch__isnull=True))
+        .order_by('-branch_id', '-id')
+        .first()
+    )
+    if period:
+        is_open = (period.window_state == 'OPEN_NOW')
+    else:
+        is_open = bool(year.freshmen_portal_open)
+
+    locked_batch = RankingBatch.objects.filter(
+        academic_year=year,
+        branch=branch,
+        is_final_locked=True,
+    ).order_by('-id').first()
+
+    return {
+        'is_period_open': is_open,
+        'period': period,
+        'is_merit_locked': bool(locked_batch),
+        'locked_batch': locked_batch,
+    }
+
+
+@transaction.atomic
+def close_freshmen_period_for_branch(year: HousingYear, branch: HousingBranch, actor=None, request=None) -> ApplicationPeriod:
+    """Officially closes the freshmen application window for a branch so the one-time merit ranking can run."""
+    period = ApplicationPeriod.objects.filter(
+        academic_year=year,
+        branch=branch,
+        target_audience=ApplicationPeriod.Audience.FRESHMEN,
+    ).order_by('-id').first()
+
+    today = timezone.localdate()
+    if period:
+        period.status = ApplicationPeriod.Status.CLOSED
+        if period.end_date >= today:
+            period.end_date = today - timezone.timedelta(days=1)
+        period.save(update_fields=['status', 'end_date'])
+    else:
+        period = ApplicationPeriod.objects.create(
+            academic_year=year,
+            branch=branch,
+            title=f'فترة تقديم المستجدين — {branch.name}',
+            target_audience=ApplicationPeriod.Audience.FRESHMEN,
+            start_date=today - timezone.timedelta(days=30),
+            end_date=today - timezone.timedelta(days=1),
+            status=ApplicationPeriod.Status.CLOSED,
+            created_by=actor,
+        )
+    log_audit(
+        actor,
+        'إغلاق فترة تقديم المستجدين تمهيداً للمفاضلة الموحدة',
+        f'تم إغلاق باب التقديم لفرع ({branch.name}) للعام ({year.name})',
+        'ApplicationPeriod',
+        period.id,
+        branch=branch,
+        request=request,
+    )
+    return period
+
+
+def evaluate_automatic_eligibility(
+    app: HousingApplication,
+    elig: EligibilityPolicy | None = None,
+    excluded_govs: set[str] | None = None,
+) -> list[str]:
+    """
+    Automatic pre-merit eligibility screening:
+    Rejects applicants from the host capital city, applicants with a 1st-degree relative
+    residing in the host city (Sana'a), or applicants failing academic GPA/enrollment rules.
+    """
+    if elig is None:
+        elig = EligibilityPolicy.objects.filter(
+            academic_year=app.academic_year,
+            branch=app.branch,
+        ).order_by('-is_frozen', '-version').first()
+
+    if excluded_govs is None:
+        _, _, dyn_local_excluded = _load_dynamic_scoring_tables()
+        excluded_govs = set()
+        if elig and elig.excluded_governorates_csv:
+            excluded_govs = {g.strip() for g in elig.excluded_governorates_csv.split(',') if g.strip()}
+        if not elig or elig.exclude_local_capital_residents:
+            excluded_govs.update(dyn_local_excluded)
+
+    sys_cfg = SystemConfiguration.get_solo()
+    host_city = (sys_cfg.host_city_name or 'أمانة العاصمة').strip()
+
+    reasons = []
+    st = app.student
+    gov = (st.governorate or '').strip()
+    gpa_val = float(app.gpa or 0)
+    enr = (app.enrollment_status or 'مقيد منتظم').strip()
+    min_gpa = float(elig.min_gpa) if elig else 65.0
+
+    if gov in excluded_govs:
+        reasons.append(f'عدم استيفاء شرط الاغتراب الجغرافي (الإقامة في {gov} وهي مدينة مقر الجامعة)')
+    if getattr(st, 'has_local_first_degree_relative', False):
+        rel_note = f' ({st.local_relative_details})' if getattr(st, 'local_relative_details', '') else ''
+        reasons.append(f'وجود قريب من الدرجة الأولى مقيم في {host_city} / صنعاء{rel_note}')
+    if gpa_val < min_gpa:
+        reasons.append(f'المعدل الأكاديمي ({gpa_val}%) أقل من الحد الأدنى المعتمد للأهلية ({min_gpa}%)')
+    if elig and elig.require_regular_enrollment and 'منتظم' not in enr:
+        reasons.append(f'حالة القيد الأكاديمي في نظام سار غير منتظمة ({enr})')
+    if elig and not elig.allow_parallel_system and app.study_system != 'GENERAL':
+        reasons.append('سياسة الأهلية الحالية تحصر التقديم على طلاب النظام العام فقط')
+    return reasons
 
 
 def next_application_number(year: HousingYear) -> str:
@@ -240,6 +364,9 @@ def register_student_via_saar(university_id: str, password: str, form_data, file
         national_id=(form_data.get('national_id') or saar.get('national_id') or '').strip(),
     )
 
+    has_local_rel = str(form_data.get('has_local_first_degree_relative') or '').strip().lower() in {'1', 'true', 'yes', 'on'}
+    local_rel_details = (form_data.get('local_relative_details') or '').strip()
+
     student = Student.objects.create(
         user=user,
         university_id=uid,
@@ -251,6 +378,8 @@ def register_student_via_saar(university_id: str, password: str, form_data, file
         governorate=(form_data.get('governorate') or saar.get('governorate') or 'تعز').strip(),
         district=(form_data.get('district') or '').strip(),
         permanent_address=(form_data.get('address') or form_data.get('permanent_address') or '').strip(),
+        has_local_first_degree_relative=has_local_rel,
+        local_relative_details=local_rel_details if has_local_rel else '',
         eligible_branch=branch,
     )
 
@@ -340,17 +469,49 @@ def register_student_via_saar(university_id: str, password: str, form_data, file
         d = Document.objects.create(application=app, doc_type=code, title=title, status=Document.Status.PENDING)
         _save_doc_file(d, fobj, actor=user)
 
-    notify_student(
-        student,
-        f'تم استلام طلب التسكين ({app.application_number})',
-        'طلبك الآن في المرحلة (2 من 8): تدقيق وثائق إثبات الهوية لدى موظف التسجيل ولجنة القبول.',
-        related_model='HousingApplication',
-        related_id=app.id,
-    )
-    notify_staff(
-        f'طلب تسكين جديد عبر سار ({app.application_number})',
-        f'قدم الطالب {student.full_name} ({uid}) طلباً جديداً بانتظار تدقيق الهوية.',
-    )
+    # الفرز الآلي الفوري للأهلية عند التقديم (استبعاد سكان أمانة العاصمة أو من لديه قريب درجة أولى في صنعاء آلياً)
+    auto_elig_reasons = evaluate_automatic_eligibility(app)
+    if auto_elig_reasons:
+        app.status = HousingApplication.Status.INELIGIBLE
+        app.merit_approved = False
+        app.rejection_reason = 'رفض آلي لعدم استيفاء شروط الأهلية للسكن الجامعي: ' + '؛ '.join(auto_elig_reasons) + '. يحق لك تقديم تظلم رسمي خلال 5 أيام.'
+        app.save(update_fields=['status', 'merit_approved', 'rejection_reason', 'updated_at'])
+        AdmissionResult.objects.update_or_create(
+            application=app,
+            defaults={
+                'is_eligible': False,
+                'rank_position': 9999,
+                'total_score': Decimal('0.00'),
+                'outcome': 'INELIGIBLE',
+            },
+        )
+        ApplicationStatusHistory.objects.create(
+            application=app,
+            from_status=HousingApplication.Status.SUBMITTED,
+            to_status=HousingApplication.Status.INELIGIBLE,
+            actor=None,
+            actor_role='محرك الأهلية الآلي',
+            reason=app.rejection_reason,
+        )
+        notify_student(
+            student,
+            f'رفض آلي لعدم استيفاء شروط الأهلية ({app.application_number})',
+            app.rejection_reason,
+            related_model='HousingApplication',
+            related_id=app.id,
+        )
+    else:
+        notify_student(
+            student,
+            f'تم استلام طلب التسكين ({app.application_number})',
+            'طلبك مستوفٍ للأهلية الأولية وهو الآن في مرحلة تدقيق وثائق الهوية تمهيداً للمفاضلة الموحدة بعد انتهاء فترة التقديم.',
+            related_model='HousingApplication',
+            related_id=app.id,
+        )
+        notify_staff(
+            f'طلب تسكين جديد عبر سار ({app.application_number})',
+            f'قدم الطالب {student.full_name} ({uid}) طلباً جديداً بانتظار تدقيق الهوية.',
+        )
     log_audit(user, 'إنشاء حساب ورفع طلب تسكين عبر سار', f'الطلب {app.application_number} للطالب {student.full_name}', 'HousingApplication', app.id, branch=branch, academic_year=year, request=request)
     return True, app.application_number, user
 
@@ -546,13 +707,19 @@ def run_merit_batch_for_branch(
     branch: HousingBranch,
     seats_limit: int | None = None,
     waitlist_quota: int = 150,
-    reset_previous_merit: bool = True,
+    reset_previous_merit: bool = False,
+    force_seed_reset: bool = False,
     actor=None,
     request=None,
 ) -> RankingBatch:
     """
-    High-speed Automated Eligibility + Multi-Criteria Weighted Merit + Tie-Break + Notification Engine.
-    Processes 1,000+ applicants in < 1.5s using bulk ORM operations.
+    One-Time Official Automated Merit Engine (Runs ONLY ONCE after the Freshmen Application Period closes):
+    1. Automatically excludes Ineligible applicants (Capital residents, 1st-degree relative in Sana'a, below min GPA)
+       and applicants with unfulfilled/rejected documents — they do NOT enter the merit competition.
+    2. Ranks ONLY eligible candidates by total weighted score.
+    3. Tie-Breaker: If two candidates have the exact same total score and capacity cannot take both,
+       priority goes strictly to the candidate who submitted their application FIRST (`submitted_at ASC`).
+    4. Outcomes among eligible candidates: Accepted (`MERIT_APPROVED`) or Rejected due to Capacity (`REJECTED`).
     """
     import time
     from apps.core.models import Notification
@@ -560,6 +727,21 @@ def run_merit_batch_for_branch(
 
     t0 = time.perf_counter()
     year = HousingYear.objects.filter(status=HousingYear.Status.OPEN).first() or HousingYear.objects.first()
+    period_state = get_branch_freshmen_period_state(year, branch)
+
+    if not force_seed_reset:
+        if period_state['is_merit_locked']:
+            raise ValueError(
+                f'تم إجراء واعتماد المفاضلة الآلية الرسمية لفرع ({branch.name}) مسبقاً؛ '
+                f'المفاضلة تُجرى مرة واحدة فقط بعد انتهاء فترة التقديم.'
+            )
+        if period_state['is_period_open']:
+            raise ValueError(
+                f'لا يمكن إجراء المفاضلة الآلية لفرع ({branch.name}) قبل انتهاء وإغلاق فترة التقديم للمستجدين أولاً.'
+            )
+    else:
+        RankingBatch.objects.filter(academic_year=year, branch=branch).delete()
+
     pol = AdmissionPolicy.objects.filter(academic_year=year, branch=branch).order_by('-is_frozen', '-version').first()
     elig = EligibilityPolicy.objects.filter(academic_year=year, branch=branch).order_by('-is_frozen', '-version').first()
 
@@ -569,13 +751,14 @@ def run_merit_batch_for_branch(
     allowed_statuses = [
         HousingApplication.Status.DOCS_VERIFIED,
         HousingApplication.Status.SUBMITTED,
+        HousingApplication.Status.DOCS_RETURNED,
+        HousingApplication.Status.INELIGIBLE,
     ]
-    if reset_previous_merit:
+    if reset_previous_merit or force_seed_reset:
         allowed_statuses.extend([
             HousingApplication.Status.MERIT_APPROVED,
             HousingApplication.Status.WAITLISTED,
             HousingApplication.Status.REJECTED,
-            HousingApplication.Status.INELIGIBLE,
         ])
 
     all_apps = list(
@@ -587,33 +770,52 @@ def run_merit_batch_for_branch(
         )
         .exclude(residency__isnull=False)
         .select_related('student', 'academic_snapshot', 'bonus_criterion')
+        .prefetch_related('documents')
     )
 
-    total_candidates = len(all_apps)
     gov_map, col_list, dyn_local_excluded = _load_dynamic_scoring_tables()
     excluded_govs = set()
     if elig and elig.excluded_governorates_csv:
         excluded_govs = {g.strip() for g in elig.excluded_governorates_csv.split(',') if g.strip()}
-    if elig and elig.exclude_local_capital_residents:
+    if not elig or elig.exclude_local_capital_residents:
         excluded_govs.update(dyn_local_excluded)
-    min_gpa = float(elig.min_gpa) if elig else 65.0
 
     ineligible_apps = []
+    docs_rejected_apps = []
     eligible_apps = []
 
     for app in all_apps:
-        reasons = []
-        gov = (app.student.governorate or '').strip()
-        gpa_val = float(app.gpa or 0)
-        enr = (app.enrollment_status or 'مقيد منتظم').strip()
-        if gov in excluded_govs:
-            reasons.append(f'عدم استيفاء شرط الاغتراب الجغرافي (السكن مخصص للقادمين من خارج {gov})')
-        if gpa_val < min_gpa:
-            reasons.append(f'المعدل الأكاديمي ({gpa_val}%) أقل من الحد الأدنى المعتمد للأهلية ({min_gpa}%)')
-        if elig and elig.require_regular_enrollment and 'منتظم' not in enr:
-            reasons.append(f'حالة القيد في نظام سار غير منتظمة ({enr})')
-        if elig and not elig.allow_parallel_system and app.study_system != 'GENERAL':
-            reasons.append('السياسة الحالية تحصر التقديم على طلاب النظام العام فقط')
+        elig_reasons = evaluate_automatic_eligibility(app, elig=elig, excluded_govs=excluded_govs)
+        if elig_reasons:
+            app.score_distance = Decimal('0.00')
+            app.score_gpa = Decimal('0.00')
+            app.score_college = Decimal('0.00')
+            app.score_system = Decimal('0.00')
+            app.score_bonus = Decimal('0.00')
+            app.merit_score = Decimal('0.00')
+            app.status = HousingApplication.Status.INELIGIBLE
+            app.merit_approved = False
+            app.rejection_reason = 'رفض آلي لعدم استيفاء شروط الأهلية للسكن الجامعي: ' + '؛ '.join(elig_reasons) + '. يحق لك تقديم تظلم رسمي خلال 5 أيام.'
+            ineligible_apps.append(app)
+            continue
+
+        docs = list(app.documents.all())
+        has_unfulfilled_docs = (
+            app.status == HousingApplication.Status.DOCS_RETURNED
+            or any(d.status in {Document.Status.REJECTED, Document.Status.REQUIRED_EXTRA} for d in docs)
+        )
+        if has_unfulfilled_docs:
+            app.score_distance = Decimal('0.00')
+            app.score_gpa = Decimal('0.00')
+            app.score_college = Decimal('0.00')
+            app.score_system = Decimal('0.00')
+            app.score_bonus = Decimal('0.00')
+            app.merit_score = Decimal('0.00')
+            app.status = HousingApplication.Status.REJECTED
+            app.merit_approved = False
+            app.rejection_reason = 'تم رفض الطلب لعدم استيفاء الوثائق الرسمية المطلوبة قبل انتهاء فترة التقديم. يحق لك تقديم تظلم رسمي خلال 5 أيام.'
+            docs_rejected_apps.append(app)
+            continue
 
         total, s_dist, s_gpa, s_col, s_sys, s_bonus = _calculate_scores_in_memory(app, pol, gov_map, col_list)
         app.score_distance = Decimal(str(s_dist))
@@ -622,59 +824,49 @@ def run_merit_batch_for_branch(
         app.score_system = Decimal(str(s_sys))
         app.score_bonus = Decimal(str(s_bonus))
         app.merit_score = Decimal(str(total))
+        eligible_apps.append(app)
 
-        if reasons:
-            app.status = HousingApplication.Status.INELIGIBLE
-            app.merit_approved = False
-            app.rejection_reason = 'استبعاد في فحص الأهلية الأولية: ' + '؛ '.join(reasons) + '. يحق لك التظلم خلال 5 أيام.'
-            ineligible_apps.append(app)
-        else:
-            eligible_apps.append(app)
-
-    # Sort eligible candidates using Weighted Total Score + Deterministic Tie-Breaking Rules:
-    # 1) Total Weighted Merit Score DESC
-    # 2) Geographic Distance Score DESC
-    # 3) SAAR GPA DESC
-    # 4) College Priority Score DESC
-    # 5) General Study System before Parallel
-    # 6) Earlier Submission Timestamp ASC
-    prioritize_gen = bool(pol and pol.prioritize_general_system)
+    # المفاضلة تجري حصرياً بين المؤهلين المستوفين للشروط والوثائق فقط!
+    # قاعدة كسر التعادل المعتمدة: عند تساوي طالبين في النتيجة النهائية وعدم كفاية السعة،
+    # الأولوية المباشرة للطالب الذي قدّم طلبه أولاً (submitted_at الأقدم زمنياً).
     eligible_apps.sort(
         key=lambda a: (
             -float(a.merit_score),
-            -float(a.score_distance),
-            -float(a.gpa or 0),
-            -float(a.score_college),
-            0 if (not prioritize_gen or a.study_system == 'GENERAL') else 1,
-            a.submitted_at.timestamp() if a.submitted_at else 0,
+            a.submitted_at.timestamp() if a.submitted_at else 0.0,
             a.id,
         )
     )
 
+    eligible_count = len(eligible_apps)
     accepted_slice = eligible_apps[:seats_limit]
-    waitlist_slice = eligible_apps[seats_limit:seats_limit + waitlist_quota]
-    rejected_slice = eligible_apps[seats_limit + waitlist_quota:]
+    capacity_rejected_slice = eligible_apps[seats_limit:]
+    reserve_slice = capacity_rejected_slice[:waitlist_quota]
 
-    cutoff_val = float(accepted_slice[-1].merit_score) if accepted_slice else 0.0
-    wl_cutoff_val = float(waitlist_slice[-1].merit_score) if waitlist_slice else cutoff_val
+    last_accepted = accepted_slice[-1] if accepted_slice else None
+    cutoff_val = float(last_accepted.merit_score) if last_accepted else 0.0
+    last_accepted_dt_str = (
+        timezone.localtime(last_accepted.submitted_at).strftime('%Y-%m-%d %H:%M:%S')
+        if (last_accepted and last_accepted.submitted_at)
+        else ''
+    )
 
     batch = RankingBatch.objects.create(
         academic_year=year,
         branch=branch,
         admission_policy=pol,
-        batch_number=RankingBatch.objects.filter(academic_year=year, branch=branch).count() + 1,
+        batch_number=1,
         available_freshmen_seats=seats_limit,
-        total_candidates=total_candidates,
+        total_candidates=eligible_count,
         accepted_count=len(accepted_slice),
-        waitlisted_count=len(waitlist_slice),
-        rejected_count=len(rejected_slice),
+        waitlisted_count=0,
+        rejected_count=len(capacity_rejected_slice) + len(docs_rejected_apps),
         ineligible_count=len(ineligible_apps),
         cutoff_score=Decimal(str(cutoff_val)),
-        waitlist_cutoff_score=Decimal(str(wl_cutoff_val)),
+        waitlist_cutoff_score=Decimal(str(cutoff_val)),
+        is_final_locked=True,
         executed_by=actor,
     )
 
-    # Clear old waitlist & admission results for re-ranked apps
     app_ids = [a.id for a in all_apps]
     WaitlistEntry.objects.filter(application_id__in=app_ids).delete()
     AdmissionResult.objects.filter(application_id__in=app_ids).delete()
@@ -699,14 +891,23 @@ def run_merit_batch_for_branch(
             outcome='PROVISIONALLY_ACCEPTED',
             decided_by=actor,
         ))
+        tie_note = ''
+        if (
+            rank_idx == len(accepted_slice)
+            and capacity_rejected_slice
+            and float(capacity_rejected_slice[0].merit_score) == float(app.merit_score)
+        ):
+            my_dt = timezone.localtime(app.submitted_at).strftime('%Y-%m-%d %H:%M:%S') if app.submitted_at else ''
+            tie_note = f' (حُسم التعادل عند عتبة القبول لصالحك لأسبقيتك في وقت التقديم: {my_dt})'
+
         notifs_to_create.append(Notification(
             recipient_user_id=app.student.user_id,
             student_id=app.student_id,
             notification_type='MERIT_DECISION',
-            title=f'مبارك! قبول مبدئي بالمفاضلة (الترتيب #{rank_idx} من {len(eligible_apps)})',
+            title=f'مبارك! قبول مبدئي بالمفاضلة (الترتيب #{rank_idx} من {eligible_count} مؤهل)',
             message=(
-                f'تم قبولك مبدئياً ضمن سعة الفرع ({seats_limit} مقعداً) بمجموع ({app.merit_score} نقطة — عتبة القبول: {cutoff_val:.2f}). '
-                f'تمت إحالة ملفك إلكترونياً إلى مستشفى الكويت الجامعي لإجراء الفحص الطبي.'
+                f'تم قبولك مبدئياً ضمن سعة الفرع ({seats_limit} مقعداً) بمجموع ({app.merit_score} نقطة — عتبة القبول: {cutoff_val:.2f}){tie_note}. '
+                f'تمت إحالة ملفك إلكترونياً إلى مستشفى الجامعة لإجراء الفحص الطبي.'
             ),
             related_model='HousingApplication',
             related_object_id=str(app.id),
@@ -717,56 +918,30 @@ def run_merit_batch_for_branch(
             to_status=HousingApplication.Status.MERIT_APPROVED,
             actor=actor,
             actor_role=actor_role_label,
-            reason=f'قبول مبدئي بالمفاضلة الآلية (الترتيب #{rank_idx} بمجموع {app.merit_score} نقطة).',
+            reason=f'قبول مبدئي بالمفاضلة الرسمية الموحدة (الترتيب #{rank_idx} بمجموع {app.merit_score} نقطة){tie_note}.',
         ))
 
-    for wl_idx, app in enumerate(waitlist_slice, start=1):
-        overall_rank = seats_limit + wl_idx
-        app.status = HousingApplication.Status.WAITLISTED
-        app.merit_approved = False
-        app.rejection_reason = (
-            f'اكتملت المقاعد الشاغرة للفرع ({seats_limit} مقعداً) عند عتبة قبول ({cutoff_val:.2f} نقطة) '
-            f'بينما مجموع نقاطك ({app.merit_score} نقطة — الترتيب #{overall_rank})؛ '
-            f'تم إدراجك في قائمة الانتظار الاحتياطية رقم (#{wl_idx}) للترشيح الآلي فور شغور مقعد.'
-        )
-        results_to_create.append(AdmissionResult(
-            application=app,
-            batch=batch,
-            is_eligible=True,
-            rank_position=overall_rank,
-            total_score=app.merit_score,
-            outcome='WAITLISTED',
-            decided_by=actor,
-        ))
-        waitlist_to_create.append(WaitlistEntry(
-            application=app,
-            academic_year=year,
-            branch=branch,
-            ranking_batch=batch,
-            rank=wl_idx,
-            status=WaitlistEntry.Status.WAITING,
-            is_active=True,
-        ))
-        notifs_to_create.append(Notification(
-            recipient_user_id=app.student.user_id,
-            student_id=app.student_id,
-            notification_type='MERIT_DECISION',
-            title=f'إدراج في قائمة الانتظار الاحتياطية (الترتيب الاحتياطي #{wl_idx})',
-            message=app.rejection_reason,
-            related_model='HousingApplication',
-            related_object_id=str(app.id),
-        ))
-
-    for rej_idx, app in enumerate(rejected_slice, start=1):
-        overall_rank = seats_limit + len(waitlist_slice) + rej_idx
+    for rej_idx, app in enumerate(capacity_rejected_slice, start=1):
+        overall_rank = seats_limit + rej_idx
         app.status = HousingApplication.Status.REJECTED
         app.merit_approved = False
-        app.rejection_reason = (
-            f'تعذر القبول لاكتمال السعة المتاحة للفرع ({seats_limit} مقعداً من أصل {total_candidates} متقدم)؛ '
-            f'توقفت عتبة القبول عند ({cutoff_val:.2f} نقطة) وعتبة قائمة الانتظار عند ({wl_cutoff_val:.2f} نقطة)، '
-            f'بينما بلغ مجموع نقاطك ({app.merit_score} نقطة: البعد {app.score_distance} + المعدل {app.score_gpa} + الكلية {app.score_college} + النظام {app.score_system}) '
-            f'وترتيبك العام (#{overall_rank}). يحق لك تقديم تظلم رسمي خلال 5 أيام.'
-        )
+        my_dt_str = timezone.localtime(app.submitted_at).strftime('%Y-%m-%d %H:%M:%S') if app.submitted_at else ''
+
+        if last_accepted and float(app.merit_score) == cutoff_val:
+            app.rejection_reason = (
+                f'مرفوض بسبب اكتمال السعة المتاحة للفرع ({seats_limit} مقعداً من أصل {eligible_count} متقدم مؤهل)؛ '
+                f'تساوت نتيجتك ({app.merit_score} نقطة) مع آخر مقعد مقبول (#{seats_limit})، '
+                f'ومُنحت الأولوية للمتقدم الأسبق في وقت وتاريخ التقديم ({last_accepted_dt_str}) بينما وقت تقديمك ({my_dt_str}). '
+                f'يحق لك تقديم تظلم رسمي خلال 5 أيام.'
+            )
+        else:
+            app.rejection_reason = (
+                f'مرفوض بسبب اكتمال السعة المتاحة للفرع ({seats_limit} مقعداً من أصل {eligible_count} متقدم مؤهل دخلوا المفاضلة)؛ '
+                f'توقفت عتبة القبول عند ({cutoff_val:.2f} نقطة) بينما بلغ مجموع نقاطك ({app.merit_score} نقطة: '
+                f'البعد {app.score_distance} + المعدل {app.score_gpa} + الكلية {app.score_college} + النظام {app.score_system}) '
+                f'وترتيبك (#{overall_rank}). يحق لك تقديم تظلم رسمي خلال 5 أيام.'
+            )
+
         results_to_create.append(AdmissionResult(
             application=app,
             batch=batch,
@@ -780,7 +955,38 @@ def run_merit_batch_for_branch(
             recipient_user_id=app.student.user_id,
             student_id=app.student_id,
             notification_type='MERIT_DECISION',
-            title='نتيجة المفاضلة السكنية — اعتذار لعدم كفاية النقاط واكتمال السعة',
+            title='نتيجة المفاضلة السكنية — تعذر القبول بسبب اكتمال السعة',
+            message=app.rejection_reason,
+            related_model='HousingApplication',
+            related_object_id=str(app.id),
+        ))
+
+    for wl_idx, app in enumerate(reserve_slice, start=1):
+        waitlist_to_create.append(WaitlistEntry(
+            application=app,
+            academic_year=year,
+            branch=branch,
+            ranking_batch=batch,
+            rank=wl_idx,
+            status=WaitlistEntry.Status.WAITING,
+            is_active=True,
+        ))
+
+    for app in docs_rejected_apps:
+        results_to_create.append(AdmissionResult(
+            application=app,
+            batch=batch,
+            is_eligible=False,
+            rank_position=9998,
+            total_score=Decimal('0.00'),
+            outcome='REJECTED_DOCS',
+            decided_by=actor,
+        ))
+        notifs_to_create.append(Notification(
+            recipient_user_id=app.student.user_id,
+            student_id=app.student_id,
+            notification_type='MERIT_DECISION',
+            title='رفض طلب التسكين — عدم استيفاء الوثائق المطلوبة',
             message=app.rejection_reason,
             related_model='HousingApplication',
             related_object_id=str(app.id),
@@ -792,7 +998,7 @@ def run_merit_batch_for_branch(
             batch=batch,
             is_eligible=False,
             rank_position=9999,
-            total_score=app.merit_score,
+            total_score=Decimal('0.00'),
             outcome='INELIGIBLE',
             decided_by=actor,
         ))
@@ -800,7 +1006,7 @@ def run_merit_batch_for_branch(
             recipient_user_id=app.student.user_id,
             student_id=app.student_id,
             notification_type='MERIT_DECISION',
-            title='نتيجة فحص الأهلية الأولية لطلب التسكين — غير مستوفٍ للشروط',
+            title='رفض آلي لعدم استيفاء شروط الأهلية للسكن الجامعي',
             message=app.rejection_reason,
             related_model='HousingApplication',
             related_object_id=str(app.id),
@@ -812,7 +1018,8 @@ def run_merit_batch_for_branch(
         batch_size=100,
     )
     AdmissionResult.objects.bulk_create(results_to_create, batch_size=500)
-    WaitlistEntry.objects.bulk_create(waitlist_to_create, batch_size=500)
+    if waitlist_to_create:
+        WaitlistEntry.objects.bulk_create(waitlist_to_create, batch_size=500)
     Notification.objects.bulk_create(notifs_to_create, batch_size=500)
     if history_to_create:
         ApplicationStatusHistory.objects.bulk_create(history_to_create, batch_size=500)
@@ -823,11 +1030,11 @@ def run_merit_batch_for_branch(
 
     log_audit(
         actor,
-        'تنفيذ محرك المفاضلة الآلية الشامل',
+        'اعتماد وتنفيذ المفاضلة الرسمية الموحدة (لمرة واحدة)',
         (
-            f'فرع {branch.name}: إجمالي {total_candidates} متقدم | مقبول {len(accepted_slice)} | '
-            f'انتظار {len(waitlist_slice)} | مرفوض سعة {len(rejected_slice)} | غير مؤهل {len(ineligible_apps)} | '
-            f'عتبة القبول {cutoff_val:.2f} نقطة في {elapsed_ms} مللي ثانية'
+            f'فرع {branch.name}: المؤهلون المتنافسون {eligible_count} | مقبول {len(accepted_slice)} | '
+            f'مرفوض سعة {len(capacity_rejected_slice)} | مرفوض وثائق {len(docs_rejected_apps)} | '
+            f'مرفوض آلياً لعدم الأهلية {len(ineligible_apps)} | عتبة القبول {cutoff_val:.2f} نقطة في {elapsed_ms} مللي ثانية'
         ),
         'RankingBatch',
         batch.id,

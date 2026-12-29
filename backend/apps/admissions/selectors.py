@@ -70,6 +70,8 @@ def build_student_portal_payload(user) -> dict:
         'email': student.email or user.email,
         'governorate': student.governorate,
         'address': student.permanent_address or student.governorate,
+        'has_local_first_degree_relative': student.has_local_first_degree_relative,
+        'local_relative_details': student.local_relative_details,
         'blood_type': student.blood_type,
         'special_needs_notes': student.special_needs_notes,
         'pending_guardian_update': student.pending_guardian_update,
@@ -342,22 +344,24 @@ def build_student_portal_payload(user) -> dict:
     ]
 
     app_st = (app_dict or {}).get('status', '')
-    is_rejected = app_st in {'REJECTED', 'INELIGIBLE', 'WITHDRAWN'}
+    is_rejected = app_st in {'REJECTED', 'INELIGIBLE'}
+    has_doc_rejection = (app_st == 'DOCS_RETURNED') or bool(app_dict and app_dict['has_returned_docs'])
+    can_submit_new_appeal = is_rejected or has_doc_rejection or bool(violations_list)
     is_waitlisted = (app_st == 'WAITLISTED') or bool(waitlist_dict)
     has_unpaid_voucher = bool(app_dict and any(v['status'] != 'PAID' for v in app_dict['vouchers']))
 
     deadline_title, deadline_label, deadline_url, deadline_btn = '', '', '', ''
     if app_dict and app_dict['has_returned_docs']:
         deadline_title, deadline_label, deadline_url, deadline_btn = (
-            'مهلة استكمال الوثائق', '48 ساعة لإرفاق المستند المطلوب', '/student/clearance/', 'رفع الوثيقة'
+            'مهلة استكمال الوثائق أو التظلم', '48 ساعة لإرفاق المستند المطلوب', '/student/clearance/', 'رفع الوثيقة'
         )
     elif has_unpaid_voucher:
         deadline_title, deadline_label, deadline_url, deadline_btn = (
             'مهلة سداد حافظة سار', '72 ساعة قبل انتهاء صلاحية الحافظة', '/student/vouchers/', 'سداد الحافظة'
         )
-    elif is_rejected and app_st != 'WITHDRAWN':
+    elif is_rejected:
         deadline_title, deadline_label, deadline_url, deadline_btn = (
-            'مهلة التظلم الرسمي', '5 أيام عمل من تاريخ القرار', '/student/appeals/', 'تقديم تظلم'
+            'مهلة التظلم الرسمي', '5 أيام عمل من تاريخ قرار الرفض', '/student/appeals/', 'تقديم تظلم'
         )
 
     freshmen_open = bool(current_year and current_year.freshmen_portal_open)
@@ -371,9 +375,11 @@ def build_student_portal_payload(user) -> dict:
         'can_apply_freshman': (not app_dict) and (not prev_res_dict) and (not res_dict),
         'can_apply_renewal': (not app_dict) and bool(prev_res_dict) and (not res_dict),
         'is_rejected': is_rejected,
+        'has_doc_rejection': has_doc_rejection,
+        'can_submit_new_appeal': can_submit_new_appeal,
         'is_waitlisted': is_waitlisted,
         'show_vouchers': bool(app_dict and (app_dict['vouchers'] or app_dict['current_step'] >= 6)),
-        'can_appeal': is_rejected or is_waitlisted or bool(violations_list) or bool(appeals_list),
+        'can_appeal': can_submit_new_appeal or bool(appeals_list),
         'is_pending_checkin': bool(res_dict and res_dict['status'] == Residence.Status.PENDING_CHECKIN),
         'is_active_resident': bool(res_dict and res_dict['status'] == Residence.Status.ACTIVE),
         'can_withdraw': bool(app_dict and (not res_dict) and app_st not in {'REJECTED', 'INELIGIBLE', 'WITHDRAWN', 'BED_ALLOCATED'}),

@@ -375,6 +375,7 @@ class RankingBatch(models.Model):
     ineligible_count = models.PositiveIntegerField(default=0)
     cutoff_score = models.DecimalField(max_digits=6, decimal_places=2, default=0)
     waitlist_cutoff_score = models.DecimalField(max_digits=6, decimal_places=2, default=0)
+    is_final_locked = models.BooleanField(default=True)
     execution_ms = models.PositiveIntegerField(default=0)
     executed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
     executed_at = models.DateTimeField(auto_now_add=True)

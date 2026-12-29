@@ -806,10 +806,15 @@ def student_apply_view(request):
                 messages.success(request, msg) if ok else messages.error(request, msg)
                 return redirect('student_portal_dashboard')
         elif not HousingApplication.objects.filter(student=student, academic_year=year).exclude(status=HousingApplication.Status.WITHDRAWN).exists():
+            from apps.admissions.models import AdmissionResult, ApplicationStatusHistory
+            from apps.admissions.services import evaluate_automatic_eligibility
+            has_local_rel = str(request.POST.get('has_local_first_degree_relative') or '').strip().lower() in {'1', 'true', 'yes', 'on'}
             student.phone = (request.POST.get('phone') or student.phone).strip()
             student.governorate = (request.POST.get('governorate') or student.governorate).strip()
             student.permanent_address = (request.POST.get('address') or student.permanent_address).strip()
             student.blood_type = (request.POST.get('blood_type') or student.blood_type).strip()
+            student.has_local_first_degree_relative = has_local_rel
+            student.local_relative_details = (request.POST.get('local_relative_details') or '').strip() if has_local_rel else ''
             student.save()
             Guardian.objects.update_or_create(
                 student=student,
@@ -843,7 +848,27 @@ def student_apply_view(request):
                 ('ID_SELFIE', 'صورة سيلفي مع البطاقة'),
             ]:
                 Document.objects.create(application=app, doc_type=code, title=title, status=Document.Status.PENDING)
-            messages.success(request, f'تم تقديم طلب التسكين ({app.application_number}) بنجاح ✓')
+
+            elig_reasons = evaluate_automatic_eligibility(app)
+            if elig_reasons:
+                app.status = HousingApplication.Status.INELIGIBLE
+                app.merit_approved = False
+                app.rejection_reason = 'رفض آلي لعدم استيفاء شروط الأهلية للسكن الجامعي: ' + '؛ '.join(elig_reasons) + '. يحق لك تقديم تظلم رسمي خلال 5 أيام.'
+                app.save(update_fields=['status', 'merit_approved', 'rejection_reason'])
+                AdmissionResult.objects.update_or_create(
+                    application=app,
+                    defaults={'is_eligible': False, 'rank_position': 9999, 'total_score': Decimal('0.00'), 'outcome': 'INELIGIBLE'},
+                )
+                ApplicationStatusHistory.objects.create(
+                    application=app,
+                    from_status=HousingApplication.Status.SUBMITTED,
+                    to_status=HousingApplication.Status.INELIGIBLE,
+                    actor_role='محرك الأهلية الآلي',
+                    reason=app.rejection_reason,
+                )
+                messages.warning(request, app.rejection_reason)
+            else:
+                messages.success(request, f'تم تقديم طلب التسكين ({app.application_number}) بنجاح ✓')
             return redirect('student_portal_dashboard')
 
     return render(request, 'student/apply.html')

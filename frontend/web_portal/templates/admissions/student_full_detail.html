@@ -228,6 +228,16 @@
                             <span class="su-data-value">{{ student.permanent_address|default:student.governorate }}</span>
                         </li>
                         <li class="su-data-row">
+                            <span class="su-data-label">قريب درجة أولى بصنعاء</span>
+                            <span class="su-data-value">
+                                {% if student.has_local_first_degree_relative %}
+                                <span class="badge bg-danger-subtle text-danger border">نعم — {{ student.local_relative_details|default:"مقيم في صنعاء" }}</span>
+                                {% else %}
+                                <span class="badge bg-success-subtle text-success border">لا يوجد</span>
+                                {% endif %}
+                            </span>
+                        </li>
+                        <li class="su-data-row">
                             <span class="su-data-label">فصيلة الدم</span>
                             <span class="su-data-value"><span class="badge bg-danger-subtle text-danger border">{{ student.blood_type }}</span></span>
                         </li>

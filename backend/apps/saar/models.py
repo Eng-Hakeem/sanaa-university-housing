@@ -25,6 +25,8 @@ class Student(models.Model):
     governorate = models.CharField(max_length=80, default='تعز', db_index=True)
     district = models.CharField(max_length=80, blank=True)
     permanent_address = models.CharField(max_length=255, blank=True)
+    has_local_first_degree_relative = models.BooleanField(default=False)
+    local_relative_details = models.CharField(max_length=160, blank=True)
     has_special_medical_needs = models.BooleanField(default=False)
     special_needs_notes = models.CharField(max_length=255, blank=True)
     avatar = models.FileField(upload_to='avatars/', null=True, blank=True)

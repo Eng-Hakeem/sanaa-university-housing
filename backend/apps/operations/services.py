@@ -269,14 +269,41 @@ def handle_student_portal_post(user, action: str, post_data, files_dict=None, re
 
     if action == 'submit_appeal':
         cur_app = student.applications.filter(academic_year=year).order_by('-id').first()
+        has_violations = student.violations.exists()
+        has_rejected_docs = bool(
+            cur_app and (
+                cur_app.status == 'DOCS_RETURNED'
+                or cur_app.documents.filter(status__in=['REJECTED', 'REQUIRED_EXTRA']).exists()
+            )
+        )
+        is_app_rejected = bool(cur_app and cur_app.status in {'REJECTED', 'INELIGIBLE'})
+        if not (is_app_rejected or has_rejected_docs or has_violations):
+            return False, 'التظلم متاح حصرياً للطلبات المرفوضة (بسبب عدم الأهلية أو عدم استيفاء الوثائق أو اكتمال السعة) أو للمخالفات الإدارية.'
+
+        raw_type = (post_data.get('appeal_type') or '').strip()
+        valid_codes = {c[0] for c in Appeal.AppealType.choices}
+        if raw_type in valid_codes:
+            ap_type = raw_type
+        elif cur_app and cur_app.status == 'INELIGIBLE':
+            ap_type = Appeal.AppealType.ELIGIBILITY
+        elif has_rejected_docs or (cur_app and 'وثائق' in (cur_app.rejection_reason or '')):
+            ap_type = Appeal.AppealType.DOCUMENTS
+        elif post_data.get('violation_id'):
+            ap_type = Appeal.AppealType.VIOLATION
+        else:
+            ap_type = Appeal.AppealType.MERIT
+
+        vio_id = (post_data.get('violation_id') or '').strip()
         Appeal.objects.create(
             academic_year=year,
             student=student,
             application=cur_app,
-            appeal_type=Appeal.AppealType.MERIT,
-            student_statement=(post_data.get('statement') or post_data.get('appeal_type') or 'تظلم رسمي').strip(),
+            violation_id=int(vio_id) if vio_id.isdigit() else None,
+            appeal_type=ap_type,
+            student_statement=(post_data.get('statement') or 'تظلم رسمي مرفوع من بوابة الطالب').strip(),
+            attachment=files_dict.get('attachment') if files_dict else None,
         )
-        return True, 'تم حفظ ورفع التظلم رسمياً إلى نيابة شؤون الطلاب ✓'
+        return True, 'تم حفظ ورفع التظلم رسمياً إلى نيابة شؤون الطلاب للمراجعة والبت ✓'
 
     if action == 'update_student_profile':
         student.phone = (post_data.get('phone') or student.phone).strip()
