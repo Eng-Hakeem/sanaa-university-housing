@@ -72,6 +72,7 @@ urlpatterns = [
 
     # ==================== Admissions & Sequential Pipeline ====================
     path('students/<int:student_id>/', adm_views.student_full_detail_view, name='student_full_detail'),
+    path('students/<int:student_id>/exclude-replace/', adm_views.exclude_or_replace_student_view, name='exclude_or_replace_student'),
     path('admissions/api/saar-lookup/', adm_views.saar_lookup_api_view, name='saar_lookup_api'),
     path('admissions/applications/', adm_views.applications_list_view, name='applications_list'),
     path('admissions/applications/create/', adm_views.create_application_view, name='create_application'),

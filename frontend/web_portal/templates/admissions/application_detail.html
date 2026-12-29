@@ -150,7 +150,62 @@
             <div class="text-danger mt-1">{{ application.rejection_reason }}</div>
             {% endif %}
         </div>
+        {% if can_exclude_or_replace %}
+        <button type="button" class="btn btn-sm btn-outline-danger fw-bold" data-bs-toggle="collapse" data-bs-target="#postAcceptExcludeBox">
+            <i class="bi bi-person-dash-fill"></i> استبعاد الطالب / استبداله بطالب آخر
+        </button>
+        {% endif %}
     </div>
+
+    {% if can_exclude_or_replace %}
+    <div class="collapse mt-3 pt-3 border-top" id="postAcceptExcludeBox">
+        <form method="POST" action="{% url 'exclude_or_replace_student' application.student_id %}" data-hci-confirm="هل تؤكد استبعاد هذا الطالب وسحب مقعده السكني (واستبداله بالبديل المختار إن حُدد)؟">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+            <div class="row g-3">
+                <div class="col-12 col-md-5">
+                    <label class="form-label fw-bold text-danger mb-1">سبب الاستبعاد بعد القبول <span class="text-danger">*</span></label>
+                    <select name="reason_category" class="form-select" required>
+                        <option value="NO_SHOW">عدم الحضور لاستلام السكن واستكمال الإجراءات</option>
+                        <option value="PROLONGED_ABSENCE">الغياب المتكرر والانقطاع لفترات طويلة بدون عذر</option>
+                        <option value="DISCIPLINARY">استبعاد إداري / سلوكي لمخالفة اللوائح</option>
+                        <option value="OTHER">قرار إداري آخر معتمد من لجنة القبول</option>
+                    </select>
+                </div>
+                <div class="col-12 col-md-7">
+                    <label class="form-label fw-bold mb-1">ملاحظات القرار</label>
+                    <input type="text" name="reason_notes" class="form-control" placeholder="تفاصيل إضافية تظهر في سجل القرار وإشعار الطالب...">
+                </div>
+                <div class="col-12 col-md-9">
+                    <label class="form-label fw-bold text-success mb-1">استبداله مباشرةً بطالب آخر من اختيار لجنة القبول (اختياري)</label>
+                    <input type="text" class="form-control mb-1" placeholder="ابحث بالاسم أو الرقم الجامعي..."
+                           oninput="var q=this.value.toLowerCase(),s=document.getElementById('appRepSelect');for(var i=1;i<s.options.length;i++){s.options[i].hidden=q&&s.options[i].text.toLowerCase().indexOf(q)===-1;}">
+                    <select name="replacement_app_id" id="appRepSelect" class="form-select">
+                        <option value="">-- استبعاد فقط وتحرير المقعد بدون اختيار بديل الآن --</option>
+                        {% for cand in replacement_candidates %}
+                        <option value="{{ cand.id }}">
+                            {{ cand.student.full_name }} ({{ cand.student.university_id }}) — {{ cand.student.governorate }} — مجموع: {{ cand.merit_score }} نقطة
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12 col-md-3 d-flex align-items-end">
+                    <button type="submit" class="btn btn-danger fw-bold w-100">
+                        <i class="bi bi-check2-circle"></i> اعتماد القرار
+                    </button>
+                </div>
+                {% if has_active_residency %}
+                <div class="col-12">
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" name="assign_freed_bed_directly" value="1" id="appAssignBedChk" checked>
+                        <label class="form-check-label fw-bold" for="appAssignBedChk">تخصيص نفس الغرفة والسرير المتحرر للطالب البديل مباشرةً</label>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+    {% endif %}
 </div>
 {% endif %}
 

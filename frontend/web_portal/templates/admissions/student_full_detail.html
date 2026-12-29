@@ -150,6 +150,11 @@
                 </a>
                 {% endif %}
             {% endif %}
+            {% if can_exclude_or_replace and perms.can_applications_list %}
+            <button type="button" class="btn btn-outline-danger fw-bold" data-bs-toggle="modal" data-bs-target="#studentExcludeReplaceModal">
+                <i class="bi bi-person-dash-fill"></i> استبعاد / استبدال ببديل
+            </button>
+            {% endif %}
             <button type="button" onclick="history.back()" class="btn btn-outline-secondary">
                 <i class="bi bi-arrow-right"></i> رجوع
             </button>
@@ -555,7 +560,12 @@
                         </li>
                         <li class="su-data-row">
                             <span class="su-data-label">سجلات التحضير الليلي</span>
-                            <span class="su-data-value">{{ attendance_records|length }} يوم مرصود</span>
+                            <span class="su-data-value">
+                                {{ attendance_records|length }} يوم مرصود
+                                {% if absent_days_count > 0 %}
+                                <span class="badge {% if absent_days_count >= 3 %}bg-danger{% else %}bg-warning text-dark{% endif %} ms-1">غائب {{ absent_days_count }} أيام</span>
+                                {% endif %}
+                            </span>
                         </li>
                         <li class="su-data-row">
                             <span class="su-data-label">العهد المسلمة بالغرفة</span>
@@ -577,6 +587,77 @@
         </div>
     </div>
 </div>
+
+<!-- نافذة معاينة الوثائق داخل الصفحة -->
+{% if can_exclude_or_replace and perms.can_applications_list %}
+<div class="modal fade" id="studentExcludeReplaceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form method="POST" action="{% url 'exclude_or_replace_student' student.id %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <div class="modal-header bg-danger text-white">
+                    <h6 class="modal-title fw-bold">
+                        <i class="bi bi-person-dash-fill me-1"></i> استبعاد ({{ student.full_name }}) أو استبداله بطالب آخر من اختيار لجنة القبول
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-bold">سبب الاستبعاد وسحب القبول/السكن <span class="text-danger">*</span></label>
+                            <select name="reason_category" class="form-select" required>
+                                <option value="NO_SHOW" {% if not current_residency or current_residency.status == 'PENDING_CHECKIN' %}selected{% endif %}>عدم الحضور لاستلام السكن ضمن المهلة</option>
+                                <option value="PROLONGED_ABSENCE" {% if absent_days_count >= 3 %}selected{% endif %}>الغياب المتكرر والانقطاع لفترات طويلة بدون عذر</option>
+                                <option value="DISCIPLINARY">استبعاد إداري / سلوكي لمخالفة اللوائح</option>
+                                <option value="OTHER">قرار إداري آخر معتمد من لجنة القبول</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-bold">ملاحظات وتفاصيل القرار</label>
+                            <input type="text" name="reason_notes" class="form-control" placeholder="اكتب تفاصيل إضافية إن وجدت...">
+                        </div>
+
+                        <div class="col-12 border-top pt-3">
+                            <label class="form-label fw-bold text-success">
+                                <i class="bi bi-person-plus-fill me-1"></i> اختيار طالب بديل يحل محله بقرار لجنة القبول (اختياري)
+                            </label>
+                            <input type="text" class="form-control mb-2" placeholder="ابحث بالاسم أو الرقم الجامعي أو المحافظة..."
+                                   oninput="var q=this.value.toLowerCase(),s=document.getElementById('stuRepSelect');for(var i=1;i<s.options.length;i++){s.options[i].hidden=q&&s.options[i].text.toLowerCase().indexOf(q)===-1;}">
+                            <select name="replacement_app_id" id="stuRepSelect" class="form-select"
+                                    onchange="var b=document.getElementById('stuDirectBedBox');if(b)b.classList.toggle('d-none',!this.value);">
+                                <option value="">-- استبعاد فقط وتحرير المقعد/السرير بدون اختيار بديل الآن --</option>
+                                {% for cand in replacement_candidates %}
+                                <option value="{{ cand.id }}">
+                                    {{ cand.student.full_name }} ({{ cand.student.university_id }}) — {{ cand.student.governorate }} — مجموع: {{ cand.merit_score }} نقطة
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        {% if current_residency %}
+                        <div class="col-12 d-none" id="stuDirectBedBox">
+                            <div class="form-check p-3 rounded-3 border bg-success bg-opacity-10">
+                                <input class="form-check-input" type="checkbox" name="assign_freed_bed_directly" value="1" id="stuAssignBedChk" checked>
+                                <label class="form-check-label fw-bold text-dark" for="stuAssignBedChk">
+                                    تخصيص نفس الغرفة والسرير المتحرر ({{ current_residency.building.name }} — غرفة {{ current_residency.room.room_number }} • سرير {{ current_residency.bed.bed_number }}) للبديل مباشرةً
+                                </label>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-danger fw-bold">
+                        <i class="bi bi-check2-circle me-1"></i> اعتماد الاستبعاد / الاستبدال
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <!-- نافذة معاينة الوثائق داخل الصفحة -->
 <div class="modal fade" id="studentDocPreviewModal" tabindex="-1" aria-hidden="true">

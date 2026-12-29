@@ -140,12 +140,23 @@ def bed_allocation_view(request):
 
 @login_required
 def residencies_list_view(request):
+    from django.db.models import Count
+    from apps.admissions.services import get_replacement_candidates_for_branch
     scoped_br, scoped_bldg = get_user_scope(request.user)
     q = (request.GET.get('q') or '').strip()
     sel_status = (request.GET.get('status') or 'current').strip()
     sel_branch = str(scoped_br.id) if scoped_br else (request.GET.get('branch') or '').strip()
 
-    qs = Residence.objects.select_related('student', 'branch', 'building', 'room', 'bed', 'academic_year').order_by('-status', '-id')
+    qs = (
+        Residence.objects.select_related('student', 'branch', 'building', 'room', 'bed', 'academic_year')
+        .annotate(
+            absent_days_count=Count(
+                'student__attendance_records',
+                filter=Q(student__attendance_records__status=AttendanceRecord.Status.ABSENT),
+            )
+        )
+        .order_by('-absent_days_count', '-status', '-id')
+    )
     if scoped_bldg:
         qs = qs.filter(building=scoped_bldg)
     elif scoped_br:
@@ -155,6 +166,8 @@ def residencies_list_view(request):
 
     if sel_status == 'current':
         qs = qs.filter(status__in=[Residence.Status.PENDING_CHECKIN, Residence.Status.ACTIVE])
+    elif sel_status == 'absent_alert':
+        qs = qs.filter(status__in=[Residence.Status.PENDING_CHECKIN, Residence.Status.ACTIVE], absent_days_count__gte=3)
     elif sel_status in {'PENDING_CHECKIN', 'ACTIVE', 'CLOSED', 'HISTORICAL'}:
         qs = qs.filter(status=sel_status)
 
@@ -166,13 +179,20 @@ def residencies_list_view(request):
             | Q(building__name__icontains=q)
         )
 
+    open_year = HousingYear.objects.filter(status=HousingYear.Status.OPEN).first() or HousingYear.objects.first()
+    branches_qs = HousingBranch.objects.filter(id=scoped_br.id) if scoped_br else HousingBranch.objects.filter(is_active=True)
+    candidates_list = []
+    for br in branches_qs:
+        candidates_list.extend(get_replacement_candidates_for_branch(open_year, br, limit=150))
+
     return render(request, 'operations/residencies.html', {
         'residencies': qs,
         'total_residencies_count': qs.count(),
         'search_q': q,
         'selected_status': sel_status,
         'selected_branch': sel_branch,
-        'branches': HousingBranch.objects.filter(id=scoped_br.id) if scoped_br else HousingBranch.objects.filter(is_active=True),
+        'branches': branches_qs,
+        'replacement_candidates': candidates_list,
     })
 
 

@@ -16,9 +16,11 @@ from apps.admissions.services import (
     close_freshmen_period_for_branch,
     compute_merit_scores,
     create_renewal_application,
+    exclude_or_replace_accepted_student,
     get_branch_freshmen_period_state,
     get_branch_undecided_and_capacity_summary,
     get_governorate_distance_info_map,
+    get_replacement_candidates_for_branch,
     issue_final_admission,
     manual_accept_application,
     manual_reject_application,
@@ -145,6 +147,25 @@ def student_full_detail_view(request, student_id: int):
     gov_info_map, max_km = get_governorate_distance_info_map()
     st_dist_info = gov_info_map.get(student.governorate, {'km': 0, 'pct': 0.0, 'excluded': False})
 
+    accepted_statuses_set = {
+        HousingApplication.Status.MERIT_APPROVED,
+        HousingApplication.Status.MEDICAL_REVIEW_REQUIRED,
+        HousingApplication.Status.SECURITY_PENDING,
+        HousingApplication.Status.PAYMENT_PENDING,
+        HousingApplication.Status.READY_FOR_FINAL,
+        HousingApplication.Status.FINAL_APPROVED,
+        HousingApplication.Status.BED_ALLOCATED,
+    }
+    can_exclude_or_replace = bool(current_res or (latest_app and latest_app.status in accepted_statuses_set))
+    open_year = HousingYear.objects.filter(status=HousingYear.Status.OPEN).first() or HousingYear.objects.first()
+    target_br = (current_res.branch if current_res else (latest_app.branch if latest_app else student.eligible_branch))
+    replacement_candidates = (
+        get_replacement_candidates_for_branch(open_year, target_br, exclude_student_id=student.id)
+        if can_exclude_or_replace
+        else []
+    )
+    absent_days_count = AttendanceRecord.objects.filter(student=student, status=AttendanceRecord.Status.ABSENT).count()
+
     return render(request, 'admissions/student_full_detail.html', {
         'student': student,
         'distance_info': {**st_dist_info, 'max_km': max_km},
@@ -154,12 +175,43 @@ def student_full_detail_view(request, student_id: int):
         'applications': applications,
         'current_residency': current_res,
         'residencies': residencies,
+        'can_exclude_or_replace': can_exclude_or_replace,
+        'replacement_candidates': replacement_candidates,
+        'absent_days_count': absent_days_count,
         'leaves': LeaveRequest.objects.filter(student=student).select_related('branch').order_by('-id')[:20],
         'late_permits': LatePermit.objects.filter(student=student).order_by('-id')[:20],
         'attendance_records': AttendanceRecord.objects.filter(student=student).order_by('-date')[:30],
         'custody_items': Asset.objects.filter(student=student).select_related('building', 'room'),
         'violations': Violation.objects.filter(student=student).order_by('-id'),
     })
+
+
+@login_required
+def exclude_or_replace_student_view(request, student_id: int):
+    student = get_object_or_404(Student.objects.select_related('eligible_branch'), id=student_id)
+    scoped_br, _ = get_user_scope(request.user)
+    if scoped_br and student.eligible_branch_id and student.eligible_branch_id != scoped_br.id:
+        messages.error(request, 'غير مصرح لك بإجراء استبعاد أو استبدال خارج نطاق فرعك السكني.')
+        return redirect('dashboard')
+
+    if request.method == 'POST':
+        rep_raw = (request.POST.get('replacement_app_id') or '').strip()
+        rep_id = int(rep_raw) if rep_raw.isdigit() and int(rep_raw) > 0 else None
+        ok, msg = exclude_or_replace_accepted_student(
+            target_student=student,
+            reason_category=(request.POST.get('reason_category') or 'NO_SHOW').strip(),
+            reason_notes=(request.POST.get('reason_notes') or '').strip(),
+            replacement_app_id=rep_id,
+            assign_freed_bed_directly=bool(request.POST.get('assign_freed_bed_directly')),
+            actor=request.user,
+            request=request,
+        )
+        messages.success(request, msg) if ok else messages.error(request, msg)
+
+    next_url = (request.POST.get('next') or request.META.get('HTTP_REFERER') or '').strip()
+    if next_url:
+        return redirect(next_url)
+    return redirect('student_full_detail', student_id=student.id)
 
 
 @login_required
@@ -260,10 +312,28 @@ def application_detail_view(request, app_id: int):
         HousingApplication.Status.DOCS_RETURNED,
         HousingApplication.Status.REVIEW_REQUIRED,
     }
+    can_exclude_or_replace = app.status in {
+        HousingApplication.Status.MERIT_APPROVED,
+        HousingApplication.Status.MEDICAL_REVIEW_REQUIRED,
+        HousingApplication.Status.SECURITY_PENDING,
+        HousingApplication.Status.PAYMENT_PENDING,
+        HousingApplication.Status.READY_FOR_FINAL,
+        HousingApplication.Status.FINAL_APPROVED,
+        HousingApplication.Status.BED_ALLOCATED,
+    }
+    active_res = Residence.objects.filter(student=app.student, status__in=['ACTIVE', 'PENDING_CHECKIN']).first()
+    replacement_candidates = (
+        get_replacement_candidates_for_branch(app.academic_year, app.branch, exclude_student_id=app.student_id)
+        if can_exclude_or_replace
+        else []
+    )
     return render(request, 'admissions/application_detail.html', {
         'application': app,
         'gate_status': app.gate_status,
         'is_undecided': is_undecided,
+        'can_exclude_or_replace': can_exclude_or_replace,
+        'has_active_residency': bool(active_res),
+        'replacement_candidates': replacement_candidates,
         'decision_outcome': adm_res.outcome if adm_res else '',
         'can_view_sensitive_contacts': True,
     })

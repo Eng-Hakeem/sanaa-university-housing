@@ -615,6 +615,270 @@ def get_branch_undecided_and_capacity_summary(year: HousingYear | None, branch: 
     }
 
 
+def get_replacement_candidates_for_branch(
+    year: HousingYear | None,
+    branch: HousingBranch | None,
+    exclude_student_id: int | None = None,
+    limit: int = 250,
+) -> list[HousingApplication]:
+    """
+    Returns eligible candidates in the same branch who have not been accepted yet
+    (capacity-rejected, waitlisted, or undecided), ordered by merit score DESC then submission time ASC,
+    so the Admissions Committee can pick any replacement candidate of their choice.
+    """
+    if not year or not branch:
+        return []
+    qs = (
+        HousingApplication.objects.filter(
+            academic_year=year,
+            branch=branch,
+            application_type=HousingApplication.AppType.FRESHMAN,
+            status__in=[
+                HousingApplication.Status.REJECTED,
+                HousingApplication.Status.WAITLISTED,
+                HousingApplication.Status.DOCS_VERIFIED,
+                HousingApplication.Status.SUBMITTED,
+            ],
+        )
+        .exclude(residency__isnull=False)
+        .select_related('student', 'academic_snapshot', 'admission_result')
+        .order_by('-merit_score', 'submitted_at', 'id')
+    )
+    if exclude_student_id:
+        qs = qs.exclude(student_id=exclude_student_id)
+    return list(qs[:limit])
+
+
+@transaction.atomic
+def exclude_or_replace_accepted_student(
+    target_student: Student,
+    reason_category: str = 'NO_SHOW',
+    reason_notes: str = '',
+    replacement_app_id: int | None = None,
+    assign_freed_bed_directly: bool = False,
+    actor=None,
+    request=None,
+) -> tuple[bool, str]:
+    """
+    Post-Acceptance Exclusion & Optional Replacement by Admissions Committee:
+    Handles students who were accepted (or already allocated a room/bed) and either:
+    - Failed to show up to claim housing (NO_SHOW),
+    - Have prolonged/repeated unexcused absences (PROLONGED_ABSENCE), or
+    - Are excluded by administrative/disciplinary decision.
+    Frees their seat/bed atomically, closes any active residency/card, and optionally
+    promotes/allocates a replacement student chosen by the Admissions Committee.
+    """
+    from apps.housing.models import Asset, Bed, HousingCard, Residence
+    from apps.housing.services import allocate_bed_atomic
+
+    category_labels = {
+        'NO_SHOW': 'عدم الحضور لاستلام السكن واستكمال الإجراءات ضمن المهلة المحددة',
+        'PROLONGED_ABSENCE': 'الغياب المتكرر والانقطاع الطويل عن السكن بدون عذر معتمد',
+        'DISCIPLINARY': 'قرار استبعاد إداري / سلوكي لمخالفة لوائح السكن الجامعي',
+        'OTHER': 'قرار استبعاد معتمد من لجنة القبول وإدارة الإسكان',
+    }
+    base_label = category_labels.get(reason_category, category_labels['OTHER'])
+    extra = (reason_notes or '').strip()
+    full_reason = f'{base_label} — {extra}' if extra else base_label
+
+    year = HousingYear.objects.filter(status=HousingYear.Status.OPEN).first() or HousingYear.objects.first()
+    active_res = (
+        Residence.objects.select_related('branch', 'building', 'room', 'bed', 'application', 'academic_year')
+        .filter(student=target_student, status__in=[Residence.Status.ACTIVE, Residence.Status.PENDING_CHECKIN])
+        .order_by('-id')
+        .first()
+    )
+    target_app = (
+        active_res.application
+        if (active_res and active_res.application_id)
+        else HousingApplication.objects.filter(student=target_student, academic_year=year).order_by('-id').first()
+    )
+
+    accepted_app_statuses = {
+        HousingApplication.Status.MERIT_APPROVED,
+        HousingApplication.Status.MEDICAL_REVIEW_REQUIRED,
+        HousingApplication.Status.SECURITY_PENDING,
+        HousingApplication.Status.PAYMENT_PENDING,
+        HousingApplication.Status.READY_FOR_FINAL,
+        HousingApplication.Status.FINAL_APPROVED,
+        HousingApplication.Status.BED_ALLOCATED,
+    }
+    if not active_res and (not target_app or target_app.status not in accepted_app_statuses):
+        return False, 'هذا الطالب ليس في حالة قبول أو إقامة نشطة حالياً ليتم استبعاده.'
+
+    branch = active_res.branch if active_res else (target_app.branch if target_app else target_student.eligible_branch)
+    freed_bed = None
+    freed_loc_label = ''
+
+    # 1. If the student had a room/bed residency, close residency, cancel card, return custody, and free the bed
+    if active_res:
+        freed_bed = active_res.bed
+        freed_loc_label = f'{active_res.building.name} — غرفة {active_res.room.room_number} • سرير {freed_bed.bed_number}'
+        freed_bed.status = Bed.Status.AVAILABLE
+        freed_bed.save(update_fields=['status'])
+
+        active_res.bed_assignments.filter(is_current=True).update(is_current=False, assigned_until=timezone.now())
+        Asset.objects.filter(residency=active_res, status=Asset.Status.ASSIGNED_STUDENT).update(
+            status=Asset.Status.IN_STORE,
+            returned_at=timezone.now(),
+        )
+        active_res.cards.filter(status=HousingCard.Status.ACTIVE).update(
+            status=HousingCard.Status.CANCELLED,
+            cancellation_reason=full_reason[:240],
+            cancelled_at=timezone.now(),
+        )
+        active_res.status = Residence.Status.CLOSED
+        active_res.closed_at = timezone.now()
+        active_res.end_date = timezone.localdate()
+        active_res.room_condition_notes = f'إغلاق بسبب الاستبعاد: {full_reason}'[:250]
+        active_res.save()
+
+    # 2. Revoke/exclude the student's application
+    if target_app:
+        prev_st = target_app.status
+        target_app.status = HousingApplication.Status.REJECTED
+        target_app.merit_approved = False
+        target_app.rejection_reason = f'قرار استبعاد وسحب القبول/المقعد السكني: {full_reason}. يحق لك تقديم تظلم رسمي خلال 5 أيام.'
+        target_app.save(update_fields=['status', 'merit_approved', 'rejection_reason', 'updated_at'])
+
+        AdmissionResult.objects.update_or_create(
+            application=target_app,
+            defaults={
+                'batch': None,
+                'is_eligible': False,
+                'rank_position': 9996,
+                'total_score': target_app.merit_score,
+                'outcome': 'EXCLUDED_POST_ACCEPTANCE',
+                'decided_by': actor,
+            },
+        )
+        WaitlistEntry.objects.filter(application=target_app, is_active=True).update(
+            is_active=False,
+            status=WaitlistEntry.Status.DISPLACED,
+            displacement_reason=full_reason[:240],
+        )
+        ApplicationStatusHistory.objects.create(
+            application=target_app,
+            from_status=prev_st,
+            to_status=HousingApplication.Status.REJECTED,
+            actor=actor,
+            actor_role=actor.get_roles_display() if actor else 'لجنة القبول وإدارة الإسكان',
+            reason=target_app.rejection_reason,
+        )
+
+    notify_student(
+        target_student,
+        'إشعار رسمي: استبعاد وإلغاء المقعد السكني',
+        f'تم إلغاء قبولك/إقامتك في السكن الجامعي بسبب: ({full_reason}). يحق لك التظلم خلال 5 أيام.',
+        related_model='HousingApplication' if target_app else 'Student',
+        related_id=target_app.id if target_app else target_student.id,
+    )
+
+    # 3. Optional immediate replacement with another candidate chosen by the Admissions Committee
+    rep_summary = ''
+    if replacement_app_id:
+        rep_app = (
+            HousingApplication.objects.select_related('student', 'branch', 'academic_year', 'academic_snapshot')
+            .filter(id=replacement_app_id)
+            .first()
+        )
+        if not rep_app:
+            return False, 'لم يتم العثور على طلب الطالب البديل المختار.'
+        if branch and rep_app.branch_id != branch.id:
+            return False, 'لا يمكن استبدال الطالب بمرشح من فرع سكني آخر.'
+        if Residence.objects.filter(student=rep_app.student, status__in=[Residence.Status.ACTIVE, Residence.Status.PENDING_CHECKIN]).exists():
+            return False, 'الطالب البديل المختار لديه إقامة سكنية نشطة بالفعل.'
+
+        now = timezone.now()
+        for d in rep_app.documents.filter(status__in=[Document.Status.PENDING, Document.Status.REJECTED]):
+            d.status = Document.Status.APPROVED
+            d.reject_reason = ''
+            d.save(update_fields=['status', 'reject_reason'])
+            av = d.active_version
+            if av:
+                av.reviewed_by = actor
+                av.reviewed_at = now
+                av.save(update_fields=['reviewed_by', 'reviewed_at'])
+
+        scores = compute_merit_scores(rep_app)
+        WaitlistEntry.objects.filter(application=rep_app, is_active=True).update(
+            status=WaitlistEntry.Status.CONFIRMED,
+            is_active=False,
+            responded_at=now,
+        )
+        rep_prev = rep_app.status
+        rep_app.merit_approved = True
+        rep_app.rejection_reason = ''
+
+        if assign_freed_bed_directly and freed_bed:
+            rep_app.status = HousingApplication.Status.FINAL_APPROVED
+            rep_app.save(update_fields=['merit_approved', 'status', 'rejection_reason', 'updated_at'])
+            AdmissionResult.objects.update_or_create(
+                application=rep_app,
+                defaults={
+                    'batch': None,
+                    'is_eligible': True,
+                    'rank_position': 0,
+                    'total_score': Decimal(str(scores['total'])),
+                    'outcome': 'MANUAL_COMMITTEE_APPROVED',
+                    'decided_by': actor,
+                },
+            )
+            ok_bed, bed_msg = allocate_bed_atomic(
+                rep_app,
+                freed_bed,
+                override_reason=f'إحلال واستبدال مباشر بقرار لجنة القبول بدلاً من المستبعد ({target_student.full_name})',
+                actor=actor,
+                request=request,
+            )
+            if not ok_bed:
+                return False, bed_msg
+            rep_summary = f' وتم إحلال الطالب البديل ({rep_app.student.full_name}) وتخصيص نفس السرير ({freed_loc_label}) له مباشرةً'
+        else:
+            rep_app.status = HousingApplication.Status.MERIT_APPROVED
+            rep_app.save(update_fields=['merit_approved', 'status', 'rejection_reason', 'updated_at'])
+            AdmissionResult.objects.update_or_create(
+                application=rep_app,
+                defaults={
+                    'batch': None,
+                    'is_eligible': True,
+                    'rank_position': 0,
+                    'total_score': Decimal(str(scores['total'])),
+                    'outcome': 'MANUAL_COMMITTEE_APPROVED',
+                    'decided_by': actor,
+                },
+            )
+            ApplicationStatusHistory.objects.create(
+                application=rep_app,
+                from_status=rep_prev,
+                to_status=HousingApplication.Status.MERIT_APPROVED,
+                actor=actor,
+                actor_role=actor.get_roles_display() if actor else 'لجنة القبول',
+                reason=f'قبول بديل بقرار لجنة القبول على المقعد المتحرر من استبعاد ({target_student.full_name}) وإحالته للفحص الطبي.',
+            )
+            notify_student(
+                rep_app.student,
+                f'مبارك! تم قبولك كمرشح بديل بقرار لجنة القبول ({rep_app.application_number})',
+                'تم اختيارك من لجنة القبول لشغل مقعد سكني شاغر وأُحيل ملفك لمستشفى الجامعة لاستكمال الفحص الطبي وإجراءات التسكين.',
+                related_model='HousingApplication',
+                related_id=rep_app.id,
+            )
+            rep_summary = f' وتم اعتماد قبول البديل المختار ({rep_app.student.full_name}) وإحالته لاستكمال الفحص الطبي'
+
+    log_audit(
+        actor,
+        'استبعاد طالب مقبول / مقيم واستبداله',
+        f'استبعاد ({target_student.full_name} — {target_student.university_id}) بسبب ({full_reason}){rep_summary}',
+        'Student',
+        target_student.id,
+        reason=full_reason,
+        branch=branch,
+        request=request,
+    )
+    bed_freed_note = f' وتحرير ({freed_loc_label})' if (freed_loc_label and not (replacement_app_id and assign_freed_bed_directly)) else ''
+    return True, f'تم استبعاد ({target_student.full_name}){bed_freed_note}{rep_summary} بنجاح ✓'
+
+
 @transaction.atomic
 def manual_accept_application(app: HousingApplication, note: str = '', actor=None, request=None) -> tuple[bool, str]:
     """

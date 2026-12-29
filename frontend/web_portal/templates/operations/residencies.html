@@ -28,8 +28,10 @@
         <div class="col-12 col-sm-6 col-md-3">
             <select name="status" class="form-select form-select-sm">
                 <option value="current" {% if selected_status == 'current' %}selected{% endif %}>الإقامات الحالية (نشطة + قيد التفعيل)</option>
-                <option value="PENDING_CHECKIN" {% if selected_status == 'PENDING_CHECKIN' %}selected{% endif %}>بانتظار تسليم المفتاح فقط</option>
+                <option value="absent_alert" {% if selected_status == 'absent_alert' %}selected{% endif %}>تنبيه: كثيرو الغياب والانقطاع (3+ غيابات)</option>
+                <option value="PENDING_CHECKIN" {% if selected_status == 'PENDING_CHECKIN' %}selected{% endif %}>لم يحضر لاستلام المفتاح بعد</option>
                 <option value="ACTIVE" {% if selected_status == 'ACTIVE' %}selected{% endif %}>الإقامات النشطة فقط</option>
+                <option value="CLOSED" {% if selected_status == 'CLOSED' %}selected{% endif %}>المستبعدون / المخلى طرفهم</option>
                 <option value="HISTORICAL" {% if selected_status == 'HISTORICAL' %}selected{% endif %}>أرشيف الأعوام السابقة</option>
             </select>
         </div>
@@ -52,9 +54,9 @@
                 <tr>
                     <th>المقيم / المقيمة</th>
                     <th>المبنى والغرفة والسرير</th>
-                    <th>محضر الاستلام</th>
+                    <th>الاستلام والانضباط</th>
                     <th>الحالة</th>
-                    <th class="text-center">إجراء</th>
+                    <th class="text-center">إجراءات التسكين والاستبعاد</th>
                 </tr>
             </thead>
             <tbody>
@@ -74,10 +76,17 @@
                         <span class="badge bg-success-subtle text-success border">سرير {{ r.bed.bed_number }}</span>
                     </td>
                     <td class="small">
-                        {% if r.checkin_record %}
-                        <span class="text-success fw-semibold"><i class="bi bi-key-fill"></i> مستلم ({{ r.checkin_record.checked_in_at|date:"Y/m/d" }})</span>
+                        {% if r.checkin_record or r.key_received %}
+                        <div class="text-success fw-semibold"><i class="bi bi-key-fill"></i> مستلم الغرفة</div>
                         {% else %}
-                        <span class="text-warning fw-semibold">بانتظار استلام المفتاح</span>
+                        <div class="text-warning fw-semibold"><i class="bi bi-exclamation-circle"></i> لم يحضر لاستلام المفتاح</div>
+                        {% endif %}
+                        {% if r.absent_days_count >= 3 %}
+                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle mt-1">
+                            <i class="bi bi-calendar-x"></i> غائب {{ r.absent_days_count }} أيام
+                        </span>
+                        {% elif r.absent_days_count > 0 %}
+                        <span class="badge bg-light text-muted border mt-1">غياب: {{ r.absent_days_count }} يوم</span>
                         {% endif %}
                     </td>
                     <td>
@@ -90,16 +99,24 @@
                         {% endif %}
                     </td>
                     <td class="text-center text-nowrap">
-                        {% if r.status == 'PENDING_CHECKIN' %}
-                        <button type="button" class="btn btn-sm btn-gold"
-                                onclick="openSharedCheckin('{{ r.id }}', '{{ r.student_name|escapejs }}', '{{ r.building.name|escapejs }} — غرفة {{ r.room.room_number|escapejs }} • سرير {{ r.bed.bed_number|escapejs }}')">
-                            <i class="bi bi-key-fill"></i> تفعيل واستلام
-                        </button>
-                        {% else %}
-                        <a href="{% url 'student_full_detail' r.student_id %}" class="btn btn-sm btn-outline-success">
-                            <i class="bi bi-person-vcard"></i> التفاصيل
-                        </a>
-                        {% endif %}
+                        <div class="d-inline-flex gap-1 flex-wrap justify-content-center">
+                            {% if r.status == 'PENDING_CHECKIN' %}
+                            <button type="button" class="btn btn-sm btn-gold"
+                                    onclick="openSharedCheckin('{{ r.id }}', '{{ r.student_name|escapejs }}', '{{ r.building.name|escapejs }} — غرفة {{ r.room.room_number|escapejs }} • سرير {{ r.bed.bed_number|escapejs }}')">
+                                <i class="bi bi-key-fill"></i> تفعيل
+                            </button>
+                            {% endif %}
+                            {% if r.status == 'ACTIVE' or r.status == 'PENDING_CHECKIN' %}
+                            <button type="button" class="btn btn-sm btn-outline-danger"
+                                    onclick="openExcludeReplaceModal('{{ r.student_id }}', '{{ r.student_name|escapejs }}', '{{ r.branch_id }}', '{{ r.building.name|escapejs }} — غرفة {{ r.room.room_number|escapejs }} • سرير {{ r.bed.bed_number|escapejs }}', '{{ r.status }}', '{{ r.absent_days_count }}')">
+                                <i class="bi bi-person-dash-fill"></i> استبعاد / استبدال
+                            </button>
+                            {% else %}
+                            <a href="{% url 'student_full_detail' r.student_id %}" class="btn btn-sm btn-outline-success">
+                                <i class="bi bi-person-vcard"></i> التفاصيل
+                            </a>
+                            {% endif %}
+                        </div>
                     </td>
                 </tr>
                 {% empty %}
@@ -146,12 +163,119 @@
     </div>
 </div>
 
+<!-- نافذة استبعاد مقيم / مقبول واستبداله بمرشح آخر من اختيار لجنة القبول -->
+<div class="modal fade" id="sharedExcludeReplaceModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <form method="POST" id="sharedExcludeReplaceForm" action="">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <div class="modal-header bg-danger text-white">
+                    <h6 class="modal-title fw-bold">
+                        <i class="bi bi-person-dash-fill me-1"></i> استبعاد طالب من السكن / استبداله بطالب آخر — <span id="exTargetName"></span>
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="p-3 rounded-3 bg-light border mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <div>
+                            <strong>الموقع المخصص حالياً :</strong> <span id="exTargetLoc" class="text-success fw-bold"></span>
+                        </div>
+                        <span class="badge bg-danger-subtle text-danger border" id="exAbsenceBadge"></span>
+                    </div>
+
+                    <div class="row g-3">
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-bold">سبب الاستبعاد وسحب المقعد السكني <span class="text-danger">*</span></label>
+                            <select name="reason_category" id="exReasonSelect" class="form-select" required>
+                                <option value="NO_SHOW">عدم الحضور لاستلام السكن ضمن المهلة المحددة</option>
+                                <option value="PROLONGED_ABSENCE">الغياب المتكرر والانقطاع لفترات طويلة بدون عذر</option>
+                                <option value="DISCIPLINARY">استبعاد إداري / سلوكي لمخالفة لوائح السكن</option>
+                                <option value="OTHER">قرار إداري آخر معتمد من لجنة القبول</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label class="form-label fw-bold">تفاصيل أو ملاحظات إضافية في القرار</label>
+                            <input type="text" name="reason_notes" class="form-control" placeholder="مثال: انقطاع أكثر من أسبوعين دون إجازة...">
+                        </div>
+
+                        <div class="col-12 border-top pt-3">
+                            <label class="form-label fw-bold text-success">
+                                <i class="bi bi-person-plus-fill me-1"></i> هل ترغب باستبداله مباشرةً بطالب آخر من اختيار لجنة القبول؟ (اختياري)
+                            </label>
+                            <input type="text" id="exCandidateSearch" class="form-control mb-2" placeholder="ابحث هنا بالاسم أو الرقم الجامعي أو المحافظة لفلترة المرشحين..." oninput="filterReplacementOptions(this.value)">
+                            <select name="replacement_app_id" id="exReplacementSelect" class="form-select" onchange="document.getElementById('directBedBox').classList.toggle('d-none', !this.value)">
+                                <option value="">-- استبعاد فقط وتحرير المقعد/السرير بدون اختيار بديل الآن --</option>
+                                {% for cand in replacement_candidates %}
+                                <option value="{{ cand.id }}" data-branch="{{ cand.branch_id }}">
+                                    {{ cand.student.full_name }} ({{ cand.student.university_id }}) — {{ cand.student.governorate }} — مجموع: {{ cand.merit_score }} نقطة
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="col-12 d-none" id="directBedBox">
+                            <div class="form-check p-3 rounded-3 border bg-success bg-opacity-10">
+                                <input class="form-check-input" type="checkbox" name="assign_freed_bed_directly" value="1" id="assignFreedBedChk" checked>
+                                <label class="form-check-label fw-bold text-dark" for="assignFreedBedChk">
+                                    تخصيص نفس الغرفة والسرير المتحرر للطالب البديل مباشرةً وإصدار بطاقته السكنية (أو أزل التحديد لإحالته للفحص الطبي أولاً)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">إلغاء</button>
+                    <button type="submit" class="btn btn-danger fw-bold">
+                        <i class="bi bi-check2-circle me-1"></i> اعتماد الاستبعاد / الاستبدال وحفظ القرار
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script>
+var activeExcludeBranchId = '';
 function openSharedCheckin(resId, studentName, locText) {
     document.getElementById('sharedCheckinResId').value = resId;
     document.getElementById('sharedCheckinStudent').textContent = studentName;
     document.getElementById('sharedCheckinLoc').textContent = locText;
     bootstrap.Modal.getOrCreateInstance(document.getElementById('sharedCheckinModal')).show();
+}
+function openExcludeReplaceModal(studentId, studentName, branchId, locText, resStatus, absentDays) {
+    activeExcludeBranchId = String(branchId || '');
+    document.getElementById('sharedExcludeReplaceForm').action = '/students/' + studentId + '/exclude-replace/';
+    document.getElementById('exTargetName').textContent = studentName;
+    document.getElementById('exTargetLoc').textContent = locText;
+    var absNum = parseInt(absentDays || '0', 10);
+    var badge = document.getElementById('exAbsenceBadge');
+    var reasonSel = document.getElementById('exReasonSelect');
+    if (resStatus === 'PENDING_CHECKIN') {
+        reasonSel.value = 'NO_SHOW';
+        badge.textContent = 'لم يحضر لاستلام المفتاح';
+    } else if (absNum >= 3) {
+        reasonSel.value = 'PROLONGED_ABSENCE';
+        badge.textContent = 'مرصود غائب (' + absNum + ') أيام';
+    } else {
+        reasonSel.value = 'OTHER';
+        badge.textContent = 'غياب مرصود: ' + absNum + ' يوم';
+    }
+    document.getElementById('exCandidateSearch').value = '';
+    document.getElementById('exReplacementSelect').value = '';
+    document.getElementById('directBedBox').classList.add('d-none');
+    filterReplacementOptions('');
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('sharedExcludeReplaceModal')).show();
+}
+function filterReplacementOptions(query) {
+    var q = (query || '').trim().toLowerCase();
+    var sel = document.getElementById('exReplacementSelect');
+    for (var i = 1; i < sel.options.length; i++) {
+        var opt = sel.options[i];
+        var sameBranch = !activeExcludeBranchId || opt.getAttribute('data-branch') === activeExcludeBranchId;
+        var matchesText = !q || opt.text.toLowerCase().indexOf(q) !== -1;
+        opt.hidden = !(sameBranch && matchesText);
+    }
 }
 </script>
 {% endblock %}
