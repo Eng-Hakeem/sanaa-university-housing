@@ -362,6 +362,9 @@ def upload_document_version_view(request, doc_id: int):
 @login_required
 def download_document_version_view(request, version_id: int):
     ver = get_object_or_404(DocumentVersion.objects.select_related('document__application__student', 'document__application__branch'), id=version_id)
+    if getattr(request.user, 'role', '') == 'STUDENT' and not request.user.is_superuser:
+        if ver.document.application.student.user_id != request.user.id:
+            raise Http404('غير مصرح لك بمعاينة وثائق طالب آخر.')
     scoped_br, _ = get_user_scope(request.user)
     if scoped_br and ver.document.application.branch_id != scoped_br.id:
         raise Http404('غير مصرح بالوصول لوثائق الفرع الآخر.')

@@ -233,3 +233,159 @@ QUICK_SWITCH_ROLES = [
     {'username': '261900129', 'label': 'طالب مرفوض (اكتمال السعة)', 'stage': 'سبب الرفض', 'icon': 'bi-x-circle', 'target_url': '/student/'},
     {'username': '261200001', 'label': 'طالب مستبعد (عدم الأهلية)', 'stage': 'استبعاد أهلية', 'icon': 'bi-slash-circle', 'target_url': '/student/'},
 ]
+
+
+def _render_forbidden_403(request, reason_msg: str, home_url: str = '/'):
+    from django.http import HttpResponseForbidden
+    from apps.core.services import log_audit
+    try:
+        log_audit(
+            request.user,
+            'محاولة وصول غير مصرح عبر الرابط المباشر (403)',
+            f'المسار: {request.path} | السبب: {reason_msg}',
+            'URLGuard',
+            0,
+            request=request,
+        )
+    except Exception:
+        pass
+
+    html = f"""<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>403 — وصول مقيد بموجب مصفوفة الصلاحيات</title>
+    <link rel="stylesheet" href="/static/vendor/css/bootstrap.rtl.min.css">
+    <link rel="stylesheet" href="/static/vendor/icons/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="/static/vendor/css/cairo.css">
+</head>
+<body style="font-family:'Cairo',sans-serif;background:#F1F5F9;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;">
+    <div style="max-width:540px;width:100%;background:#fff;border-radius:20px;border-top:5px solid #DC2626;box-shadow:0 16px 40px rgba(15,23,42,0.1);padding:32px;text-align:center;">
+        <div style="width:68px;height:68px;border-radius:50%;background:#FEE2E2;color:#DC2626;display:inline-flex;align-items:center;justify-content:center;font-size:32px;margin-bottom:16px;">
+            <i class="bi bi-shield-lock-fill"></i>
+        </div>
+        <h4 class="fw-bold text-danger mb-2">وصول مقيّد — غير مصرح لدورك الوظيفي (403)</h4>
+        <p class="text-muted mb-3" style="font-size:15.5px;line-height:1.7;">{reason_msg}</p>
+        <div class="p-2 px-3 rounded-3 bg-light border small text-secondary mb-4">
+            تم توثيق محاولة الوصول في السجل الرقابي الآلي تطبيقاً لمبدأ فصل المهام (SoD &amp; RBAC).
+        </div>
+        <a href="{home_url}" class="btn btn-success fw-bold px-4 py-2" style="background:#0D5C3A;border:none;border-radius:10px;">
+            <i class="bi bi-house-door-fill me-1"></i> العودة إلى صفحتك الرئيسية
+        </a>
+    </div>
+</body>
+</html>"""
+    return HttpResponseForbidden(html)
+
+
+class RBACPortalGuardMiddleware:
+    """
+    Server-Side Direct-URL Role-Based Access Control (RBAC) & Separation of Duties (SoD) Guard.
+    Prevents students or unauthorized staff roles from accessing restricted screens by typing URLs directly.
+    """
+    PUBLIC_OR_SHARED_PREFIXES = (
+        '/static/',
+        '/media/',
+        '/api/',
+        '/django-admin/',
+        '/accounts/login/',
+        '/accounts/register/',
+        '/accounts/logout/',
+        '/accounts/quick-switch/',
+        '/admissions/api/saar-lookup/',
+    )
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from django.shortcuts import redirect
+        path = request.path or '/'
+
+        if any(path.startswith(pref) for pref in self.PUBLIC_OR_SHARED_PREFIXES):
+            return self.get_response(request)
+
+        user = getattr(request, 'user', None)
+        if not user or not user.is_authenticated:
+            return self.get_response(request)
+
+        if user.is_superuser or getattr(user, 'role', '') == Role.Code.SYS_ADMIN:
+            if path.startswith('/student/'):
+                return _render_forbidden_403(request, 'بوابة الخدمة الذاتية للطالب مخصصة لحسابات الطلاب فقط.', '/')
+            return self.get_response(request)
+
+        p = get_perms_for_user(user)
+
+        # 1. Strict Student Isolation: Students can ONLY access /student/*, /accounts/profile/, /accounts/security/, and their own doc downloads
+        if p['can_student_portal']:
+            if path == '/':
+                return redirect('/student/')
+            allowed_student = (
+                path.startswith('/student/')
+                or path.startswith('/accounts/profile/')
+                or path.startswith('/accounts/security/')
+                or path.startswith('/admissions/documents/version/')
+            )
+            if not allowed_student:
+                return _render_forbidden_403(
+                    request,
+                    'لا يُسمح لحساب الطالب بالوصول إلى شاشات الإدارة واللجان والعمليات الداخلية.',
+                    '/student/',
+                )
+            return self.get_response(request)
+
+        # 2. Staff cannot open Student Self-Service Portal
+        if path.startswith('/student/'):
+            return _render_forbidden_403(request, 'بوابة الطالب مخصصة لحسابات الطلاب المسجلين فقط.', '/')
+
+        # 3. Staff Separation of Duties (SoD) by Route Domain
+        role = getattr(user, 'role', '')
+        if path.startswith('/accounts/users/') or path.startswith('/setup-wizard/'):
+            if not (p['can_manage_users'] or role == Role.Code.HOUSING_DIRECTOR):
+                return _render_forbidden_403(request, 'إدارة حسابات الموظفين وتأسيس النظام محصورة بمسؤول النظام ومدير عام الإسكان.', '/')
+
+        if path.startswith('/accounts/student-passwords/') and not p['can_student_passwords']:
+            return _render_forbidden_403(request, 'إدارة طلبات كلمات مرور الطلاب غير متاحة لدورك الوظيفي.', '/')
+
+        if path.startswith('/audit-log/') and not p['can_view_audit']:
+            return _render_forbidden_403(request, 'الاطلاع على السجل الرقابي والتدقيق الأمني محصور بالإدارة العليا ومسؤول النظام.', '/')
+
+        if path.startswith('/reports/') and not p['can_reports']:
+            return _render_forbidden_403(request, 'استخراج التقارير الرسمية غير مفعل لدورك الوظيفي.', '/')
+
+        if path.startswith('/governance/data-import/') and not p['can_data_import']:
+            return _render_forbidden_403(request, 'استيراد البيانات الجماعي محصور بوحدة نظم المعلومات ومسؤول النظام.', '/')
+
+        if (path.startswith('/governance/policies/') or path.startswith('/governance/scoring-rules/')) and not p['can_admission_policies']:
+            return _render_forbidden_403(request, 'تعديل سياسات وأوزان المفاضلة محصور بمدير عام الإسكان والإدارة العليا.', '/')
+
+        if path.startswith('/governance/') and not (p['show_sec_governance'] or p['can_facilities'] or p['can_announcements'] or p['can_data_import']):
+            return _render_forbidden_403(request, 'شاشات الحوكمة وتهيئة السياسات غير مصرح بها لدورك الوظيفي.', '/')
+
+        if (path.startswith('/admissions/merit-ranking/') or path.startswith('/admissions/waitlist/')) and not p['can_merit']:
+            return _render_forbidden_403(request, 'محرك المفاضلة وقوائم الانتظار محصور بلجنة القبول والإدارة العليا.', '/')
+
+        if path.startswith('/admissions/') and not path.startswith('/admissions/documents/version/'):
+            if not (p['show_sec_admissions'] or p['can_applications_list'] or p['can_bed_allocation']):
+                return _render_forbidden_403(request, 'شاشات القبول والتسجيل غير مصرح بها لدورك الوظيفي.', '/')
+
+        if path.startswith('/integrations/hospital/'):
+            if not (p['can_hospital'] or p['show_sec_integrations']):
+                return _render_forbidden_403(request, 'بوابة الفحص الطبي محصورة بطبيب مستشفى الجامعة والجهات المختصة.', '/')
+            if request.method == 'POST' and not p['can_hospital']:
+                return _render_forbidden_403(request, 'اعتماد نتائج الفحص الطبي صلاحية حصرية لطبيب مستشفى الجامعة (فصل المهام SoD).', path)
+
+        if path.startswith('/integrations/security/'):
+            if not (p['can_security'] or p['show_sec_integrations']):
+                return _render_forbidden_403(request, 'بوابة المراجعة الأمنية محصورة بضابط الحرس الجامعي والجهات المختصة.', '/')
+            if request.method == 'POST' and not p['can_security']:
+                return _render_forbidden_403(request, 'اعتماد القرار الأمني صلاحية حصرية لضابط الحرس الجامعي (فصل المهام SoD).', path)
+
+        if path.startswith('/integrations/appeals/') and not p['can_decide_appeals']:
+            return _render_forbidden_403(request, 'البت في التظلمات الرسمية محصور بنيابة شؤون الطلاب والإدارة العليا.', '/')
+
+        if path.startswith('/operations/') and not (p['show_sec_operations'] or p['show_sec_housing'] or p['can_documents']):
+            return _render_forbidden_403(request, 'شاشات التشغيل الميداني والتسكين غير مصرح بها لدورك الوظيفي.', '/')
+
+        return self.get_response(request)

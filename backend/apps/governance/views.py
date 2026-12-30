@@ -452,9 +452,227 @@ def announcements_view(request):
 
 @login_required
 def data_import_view(request):
+    import csv
+    from io import BytesIO, StringIO
+    from django.db import transaction
+    from django.http import HttpResponse
+    import openpyxl
+    from openpyxl.styles import Alignment, Font, PatternFill
+    from apps.housing.models import Asset
+    from apps.saar.models import AcademicRecord, Student
+
+    tpl_type = (request.GET.get('download_template') or '').strip().lower()
+    if tpl_type in {'students', 'facilities', 'custody'}:
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.sheet_view.rightToLeft = True
+        ws.title = tpl_type
+
+        templates_spec = {
+            'students': (
+                ['الرقم الجامعي', 'الاسم الرباعي', 'الجنس', 'الكلية', 'التخصص', 'المعدل', 'المحافظة', 'الهاتف'],
+                [
+                    ['26169901', 'عبدالله محمد صالح الريمي', 'ذكر', 'كلية الحاسوب وتكنولوجيا المعلومات', 'علوم الحاسوب', 89.5, 'تعز', '777123456'],
+                    ['26169902', 'آمنة خالد علي الحميري', 'أنثى', 'كلية الطب والعلوم الصحية', 'طب عام وجراحة', 94.2, 'إب', '771654321'],
+                ],
+            ),
+            'facilities': (
+                ['رمز الفرع', 'رمز المبنى', 'اسم المبنى', 'رقم الطابق', 'رقم الغرفة', 'سعة الأسرة'],
+                [
+                    ['BR-MALE', 'BLD-A', 'مبنى A', 1, 'A199', 2],
+                    ['BR-FEMALE', 'BLD-F1', 'مبنى الزهراء - طالبات', 1, 'Z199', 2],
+                ],
+            ),
+            'custody': (
+                ['رمز العهدة', 'اسم العهدة', 'رمز المبنى', 'رقم الغرفة'],
+                [
+                    ['AST-2026-901', 'سرير حديدي مفرد مع مرتبة طبية', 'BLD-A', 'A101'],
+                    ['AST-2026-902', 'مكتب دراسي خشبي مع كرسي', 'BLD-A', 'A101'],
+                ],
+            ),
+        }
+        headers, sample_rows = templates_spec[tpl_type]
+        hfill = PatternFill(start_color='0D5C3A', end_color='0D5C3A', fill_type='solid')
+        hfont = Font(name='Cairo', size=11, bold=True, color='FFFFFF')
+        cfont = Font(name='Cairo', size=11)
+
+        for idx, h in enumerate(headers, start=1):
+            c = ws.cell(row=1, column=idx, value=h)
+            c.fill = hfill
+            c.font = hfont
+            c.alignment = Alignment(horizontal='center', vertical='center')
+            ws.column_dimensions[openpyxl.utils.get_column_letter(idx)].width = 24
+
+        for r_idx, row in enumerate(sample_rows, start=2):
+            for c_idx, val in enumerate(row, start=1):
+                cell = ws.cell(row=r_idx, column=c_idx, value=val)
+                cell.font = cfont
+                cell.alignment = Alignment(horizontal='center', vertical='center')
+
+        buf = BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        resp = HttpResponse(
+            buf.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        resp['Content-Disposition'] = f'attachment; filename="sanaa_housing_{tpl_type}_template.xlsx"'
+        return resp
+
+    preview_data = []
+    preview_job = None
+
     if request.method == 'POST':
-        messages.success(request, 'تم فحص ومعالجة ملف الاستيراد بنجاح ✓')
-        return redirect('data_import')
+        act = (request.POST.get('action') or 'preview').strip()
+        if act == 'preview':
+            imp_type = (request.POST.get('import_type') or 'students').strip()
+            up_file = request.FILES.get('excel_file')
+            if not up_file:
+                messages.error(request, 'يرجى اختيار ملف Excel (.xlsx) أو (.csv) أولاً.')
+                return redirect('data_import')
+
+            raw_rows = []
+            fname = (up_file.name or '').lower()
+            try:
+                if fname.endswith('.csv'):
+                    decoded = up_file.read().decode('utf-8-sig', errors='replace')
+                    reader = list(csv.reader(StringIO(decoded)))
+                    raw_rows = reader[1:] if len(reader) > 1 else []
+                else:
+                    wb = openpyxl.load_workbook(up_file, data_only=True)
+                    ws = wb.active
+                    all_r = list(ws.iter_rows(values_only=True))
+                    raw_rows = all_r[1:] if len(all_r) > 1 else []
+            except Exception as exc:
+                messages.error(request, f'تعذر قراءة الملف المرفوع؛ تأكد من سلامة صيغة Excel/CSV ({exc}).')
+                return redirect('data_import')
+
+            valid_records = []
+            for idx, r in enumerate(raw_rows[:200], start=2):
+                vals = [str(v).strip() if v is not None else '' for v in r]
+                if not any(vals):
+                    continue
+                if imp_type == 'students':
+                    uid = vals[0] if len(vals) > 0 else ''
+                    name = vals[1] if len(vals) > 1 else ''
+                    exists = Student.objects.filter(university_id=uid).exists() if uid else False
+                    is_ok = bool(uid and name and not exists)
+                    summary = f'قيد: {uid} | الاسم: {name} | الكلية: {vals[3] if len(vals) > 3 else "-"}'
+                    if exists:
+                        summary += ' (مكرر مسبقاً)'
+                elif imp_type == 'facilities':
+                    b_code = vals[1] if len(vals) > 1 else ''
+                    r_no = vals[4] if len(vals) > 4 else ''
+                    is_ok = bool(b_code and r_no)
+                    summary = f'مبنى: {b_code} | غرفة: {r_no} | السعة: {vals[5] if len(vals) > 5 else "2"}'
+                else:
+                    a_code = vals[0] if len(vals) > 0 else ''
+                    a_name = vals[1] if len(vals) > 1 else ''
+                    exists = Asset.objects.filter(item_code=a_code).exists() if a_code else False
+                    is_ok = bool(a_code and a_name and not exists)
+                    summary = f'رمز العهدة: {a_code} | الصنف: {a_name}'
+                    if exists:
+                        summary += ' (رمز مسجل مسبقاً)'
+
+                preview_data.append({
+                    'row': idx,
+                    'data': summary,
+                    'status': 'valid' if is_ok else 'error',
+                })
+                if is_ok:
+                    valid_records.append(vals)
+
+            request.session['pending_excel_import'] = {
+                'import_type': imp_type,
+                'records': valid_records,
+            }
+            preview_job = {'id': 1, 'valid_rows': len(valid_records)}
+            messages.info(request, f'تم فحص ({len(preview_data)}) صفاً: ({len(valid_records)}) صالح للإدراج.')
+            return render(request, 'governance/data_import.html', {
+                'preview_data': preview_data,
+                'preview_job': preview_job,
+                'import_jobs': [],
+            })
+
+        elif act == 'confirm_import':
+            payload = request.session.pop('pending_excel_import', None)
+            if not payload or not payload.get('records'):
+                messages.warning(request, 'لا توجد بيانات معاينة معلقة للإدراج.')
+                return redirect('data_import')
+
+            imp_type = payload['import_type']
+            recs = payload['records']
+            inserted = 0
+            open_year = HousingYear.objects.filter(status=HousingYear.Status.OPEN).first() or HousingYear.objects.first()
+
+            with transaction.atomic():
+                if imp_type == 'students':
+                    male_br = HousingBranch.objects.filter(branch_type=HousingBranch.BranchType.MALE).first()
+                    fem_br = HousingBranch.objects.filter(branch_type=HousingBranch.BranchType.FEMALE).first() or male_br
+                    for vals in recs:
+                        uid, name = vals[0], vals[1]
+                        if Student.objects.filter(university_id=uid).exists():
+                            continue
+                        is_fem = (len(vals) > 2 and vals[2] in {'أنثى', 'FEMALE', 'F'})
+                        st = Student.objects.create(
+                            university_id=uid,
+                            full_name=name,
+                            gender=Student.Gender.FEMALE if is_fem else Student.Gender.MALE,
+                            governorate=vals[6] if len(vals) > 6 and vals[6] else 'تعز',
+                            phone=vals[7] if len(vals) > 7 else '',
+                            eligible_branch=fem_br if is_fem else male_br,
+                        )
+                        if open_year:
+                            gpa_raw = vals[5] if len(vals) > 5 and vals[5] else '80'
+                            try:
+                                gpa_dec = Decimal(str(gpa_raw))
+                            except Exception:
+                                gpa_dec = Decimal('80.00')
+                            AcademicRecord.objects.create(
+                                student=st,
+                                academic_year=open_year,
+                                college=vals[3] if len(vals) > 3 and vals[3] else 'كلية الحاسوب وتكنولوجيا المعلومات',
+                                major=vals[4] if len(vals) > 4 and vals[4] else 'علوم الحاسوب',
+                                gpa=gpa_dec,
+                            )
+                        inserted += 1
+                elif imp_type == 'facilities':
+                    for vals in recs:
+                        br = HousingBranch.objects.filter(code=vals[0]).first() or HousingBranch.objects.first()
+                        b_code, b_name = vals[1], (vals[2] if len(vals) > 2 and vals[2] else vals[1])
+                        fl_no = int(vals[3]) if (len(vals) > 3 and vals[3].isdigit()) else 1
+                        r_no = vals[4]
+                        cap = int(vals[5]) if (len(vals) > 5 and vals[5].isdigit()) else 2
+                        bldg, _ = Building.objects.get_or_create(code=b_code, defaults={'branch': br, 'name': b_name, 'floors_count': max(3, fl_no)})
+                        fl, _ = Floor.objects.get_or_create(building=bldg, floor_number=fl_no, defaults={'name': f'الطابق {fl_no}'})
+                        if not Room.objects.filter(building=bldg, room_number=r_no).exists():
+                            rm = Room.objects.create(building=bldg, floor=fl, room_number=r_no, capacity=cap)
+                            for bi in range(1, cap + 1):
+                                Bed.objects.create(room=rm, bed_number=f'B{bi}', status=Bed.Status.AVAILABLE)
+                            inserted += 1
+                else:
+                    default_bldg = Building.objects.first()
+                    for vals in recs:
+                        a_code, a_name = vals[0], vals[1]
+                        if Asset.objects.filter(item_code=a_code).exists():
+                            continue
+                        bldg = Building.objects.filter(code=vals[2]).first() if len(vals) > 2 else default_bldg
+                        bldg = bldg or default_bldg
+                        rm = Room.objects.filter(building=bldg, room_number=vals[3]).first() if (bldg and len(vals) > 3) else None
+                        if bldg:
+                            Asset.objects.create(
+                                item_code=a_code,
+                                item_name=a_name,
+                                building=bldg,
+                                room=rm,
+                                status=Asset.Status.IN_STORE,
+                            )
+                            inserted += 1
+
+            log_audit(request.user, 'استيراد بيانات جماعي من Excel', f'النوع: {imp_type} | السجلات المدرجة: {inserted}', 'DataImport', inserted, request=request)
+            messages.success(request, f'تم إدراج ({inserted}) سجلاً صالحاً في قاعدة البيانات وتوثيق العملية رقابياً ✓')
+            return redirect('data_import')
+
     return render(request, 'governance/data_import.html', {'import_jobs': []})
 
 

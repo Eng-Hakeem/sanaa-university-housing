@@ -792,40 +792,221 @@ def audit_log_view(request):
 
 @login_required
 def reports_view(request):
-    report_type = request.GET.get('report') or 'occupancy'
+    from io import BytesIO
+    from django.http import HttpResponse
+    import openpyxl
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+
+    scoped_br, _ = get_user_scope(request.user)
+    report_type = (request.GET.get('type') or request.GET.get('report') or 'occupancy').strip()
+    if report_type == 'financial':
+        report_type = 'saar'
+
     titles = {
-        'occupancy': 'تقرير الإشغال والطاقة الاستيعابية للمرافق',
-        'admissions': 'تقرير القبول والمفاضلة والأهلية',
-        'financial': 'تقرير الحوافظ المالية والغرامات',
-        'attendance': 'تقرير الانضباط والحضور والإجازات',
+        'occupancy': 'تقرير الإشغال والتسكين والطاقة الاستيعابية للمرافق',
+        'admissions': 'تقرير إحصاءات القبول والمفاضلة والأهلية',
+        'attendance': 'تقرير كشف الحضور والغياب والانضباط اليومي',
+        'appeals': 'تقرير التظلمات والاعتراضات الرسمية',
+        'saar': 'تقرير حوافظ رسوم سار والسداد المالي',
+        'violations': 'تقرير المخالفات والغرامات والتسويات السكنية',
     }
-    total_apps = HousingApplication.objects.count()
-    avg_merit = HousingApplication.objects.aggregate(avg=Avg('merit_score'))['avg'] or 0
-    buildings_stats = Building.objects.select_related('branch').annotate(rooms_cnt=Count('rooms'))
+    if report_type not in titles:
+        report_type = 'occupancy'
+
+    years_qs = HousingYear.objects.all()
+    open_year = years_qs.filter(status=HousingYear.Status.OPEN).first() or years_qs.first()
+    sel_year_raw = (request.GET.get('year') or '').strip()
+    current_year = years_qs.filter(id=sel_year_raw).first() if sel_year_raw.isdigit() else open_year
+    selected_year_id = str(current_year.id) if current_year else ''
+
+    branches_qs = HousingBranch.objects.filter(id=scoped_br.id) if scoped_br else HousingBranch.objects.filter(is_active=True)
+    sel_branch_raw = str(scoped_br.id) if scoped_br else (request.GET.get('branch') or '').strip()
+    selected_branch = branches_qs.filter(id=sel_branch_raw).first() if sel_branch_raw.isdigit() else None
+    selected_branch_id = str(selected_branch.id) if selected_branch else ''
+
+    res_qs = Residence.objects.select_related('student', 'branch', 'building', 'room', 'bed')
+    apps_qs = HousingApplication.objects.select_related('student', 'branch', 'academic_snapshot')
+    vouchers_qs = PaymentVoucher.objects.select_related('application__student', 'application__branch')
+    violations_qs = Violation.objects.select_related('student', 'branch', 'building')
+    att_qs = AttendanceRecord.objects.select_related('student', 'building__branch', 'residency__room')
+    appeals_qs = Appeal.objects.select_related('student', 'application__branch')
+    bldgs_qs = Building.objects.select_related('branch').annotate(rooms_cnt=Count('rooms'))
+
+    if current_year:
+        res_qs = res_qs.filter(academic_year=current_year)
+        apps_qs = apps_qs.filter(academic_year=current_year)
+        vouchers_qs = vouchers_qs.filter(application__academic_year=current_year)
+        appeals_qs = appeals_qs.filter(academic_year=current_year)
+
+    if selected_branch:
+        res_qs = res_qs.filter(branch=selected_branch)
+        apps_qs = apps_qs.filter(branch=selected_branch)
+        vouchers_qs = vouchers_qs.filter(application__branch=selected_branch)
+        violations_qs = violations_qs.filter(branch=selected_branch)
+        att_qs = att_qs.filter(building__branch=selected_branch)
+        appeals_qs = appeals_qs.filter(student__eligible_branch=selected_branch)
+        bldgs_qs = bldgs_qs.filter(branch=selected_branch)
+
+    status_labels = dict(HousingApplication.Status.choices)
+    apps_by_status = [
+        {
+            'status': row['status'],
+            'status_label': status_labels.get(row['status'], row['status']),
+            'count': row['count'],
+        }
+        for row in apps_qs.values('status').annotate(count=Count('id')).order_by('-count')
+    ]
+    apps_by_branch = list(apps_qs.values('branch__name').annotate(count=Count('id')).order_by('-count'))
+    appeals_by_type = list(appeals_qs.values('appeal_type').annotate(count=Count('id')).order_by('-count'))
+
+    total_apps = apps_qs.count()
+    accepted_apps = apps_qs.filter(
+        status__in=[
+            HousingApplication.Status.MERIT_APPROVED,
+            HousingApplication.Status.SECURITY_PENDING,
+            HousingApplication.Status.PAYMENT_PENDING,
+            HousingApplication.Status.READY_FOR_FINAL,
+            HousingApplication.Status.FINAL_APPROVED,
+            HousingApplication.Status.BED_ALLOCATED,
+        ]
+    ).count()
+    rejected_apps = apps_qs.filter(
+        status__in=[HousingApplication.Status.REJECTED, HousingApplication.Status.INELIGIBLE]
+    ).count()
+    avg_merit = apps_qs.exclude(merit_score=0).aggregate(avg=Avg('merit_score'))['avg'] or 0
+
+    total_attendance = att_qs.count()
+    today_present = att_qs.filter(status=AttendanceRecord.Status.PRESENT).count()
+    today_absent = att_qs.filter(status=AttendanceRecord.Status.ABSENT).count()
+    today_on_leave = att_qs.filter(status=AttendanceRecord.Status.ON_LEAVE).count()
+
+    # Real Excel (.xlsx) Export
+    if (request.GET.get('export') or '').strip().lower() == 'xlsx':
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.sheet_view.rightToLeft = True
+        ws.title = report_type[:30]
+
+        header_fill = PatternFill(start_color='0D5C3A', end_color='0D5C3A', fill_type='solid')
+        title_fill = PatternFill(start_color='ECFDF5', end_color='ECFDF5', fill_type='solid')
+        header_font = Font(name='Cairo', size=11, bold=True, color='FFFFFF')
+        title_font = Font(name='Cairo', size=13, bold=True, color='0D5C3A')
+        cell_font = Font(name='Cairo', size=11)
+        thin_border = Border(
+            left=Side(style='thin', color='CBD5E1'),
+            right=Side(style='thin', color='CBD5E1'),
+            top=Side(style='thin', color='CBD5E1'),
+            bottom=Side(style='thin', color='CBD5E1'),
+        )
+
+        if report_type == 'occupancy':
+            headers = ['#', 'الرقم الجامعي', 'اسم الطالب', 'الفرع', 'المبنى', 'الغرفة', 'السرير', 'تاريخ التسكين', 'الحالة']
+            rows_data = [
+                [i, r.student_university_id, r.student_name, r.branch.name, r.building.name, r.room.room_number, r.bed.bed_number, str(r.start_date or ''), r.get_status_display()]
+                for i, r in enumerate(res_qs[:500], start=1)
+            ]
+        elif report_type == 'admissions':
+            headers = ['#', 'رقم الطلب', 'الرقم الجامعي', 'اسم الطالب', 'الفرع', 'الكلية', 'المحافظة', 'مجموع المفاضلة', 'الحالة']
+            rows_data = [
+                [i, a.application_number, a.student_university_id, a.student_name, a.branch.name, a.college, a.governorate, float(a.merit_score), a.get_status_display()]
+                for i, a in enumerate(apps_qs[:1000], start=1)
+            ]
+        elif report_type == 'attendance':
+            headers = ['#', 'التاريخ', 'الرقم الجامعي', 'اسم الطالب', 'المبنى', 'الغرفة', 'الوردية', 'الحالة']
+            rows_data = [
+                [i, str(rec.date), rec.student.university_id, rec.student.full_name, rec.building.name, rec.residency.room.room_number, rec.shift_name, rec.get_status_display()]
+                for i, rec in enumerate(att_qs[:500], start=1)
+            ]
+        elif report_type == 'appeals':
+            headers = ['#', 'الرقم الجامعي', 'اسم الطالب', 'نوع التظلم', 'نص التظلم', 'الحالة', 'قرار البت']
+            rows_data = [
+                [i, ap.student.university_id, ap.student.full_name, ap.get_appeal_type_display(), ap.student_statement, ap.get_status_display(), ap.decision_reason or '-']
+                for i, ap in enumerate(appeals_qs[:500], start=1)
+            ]
+        elif report_type == 'saar':
+            headers = ['#', 'رقم الحافظة', 'الرقم الجامعي', 'اسم الطالب', 'المبلغ (ر.ي)', 'قناة السداد', 'مرجع سار', 'حالة السداد']
+            rows_data = [
+                [i, h.hafitha_number, h.application.student_university_id, h.application.student_name, float(h.amount), h.payment_channel or '-', h.saar_transaction_ref or '-', h.get_status_display()]
+                for i, h in enumerate(vouchers_qs[:500], start=1)
+            ]
+        else:
+            headers = ['#', 'الرقم الجامعي', 'اسم الطالب', 'الفرع', 'المبنى', 'نوع المخالفة', 'الغرامة (ر.ي)', 'حالة التسوية']
+            rows_data = [
+                [i, v.student_university_id, v.student_name, v.branch.name, v.building.name, v.violation_type, float(v.fine_amount), v.get_settlement_status_display()]
+                for i, v in enumerate(violations_qs[:500], start=1)
+            ]
+
+        ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(headers))
+        t_cell = ws.cell(row=1, column=1, value=f"{titles[report_type]} — العام {current_year.name if current_year else ''}")
+        t_cell.font = title_font
+        t_cell.fill = title_fill
+        t_cell.alignment = Alignment(horizontal='center', vertical='center')
+        ws.row_dimensions[1].height = 28
+
+        for col_idx, h_text in enumerate(headers, start=1):
+            c = ws.cell(row=2, column=col_idx, value=h_text)
+            c.font = header_font
+            c.fill = header_fill
+            c.alignment = Alignment(horizontal='center', vertical='center')
+            c.border = thin_border
+        ws.row_dimensions[2].height = 24
+
+        for r_idx, row_vals in enumerate(rows_data, start=3):
+            for col_idx, val in enumerate(row_vals, start=1):
+                c = ws.cell(row=r_idx, column=col_idx, value=val)
+                c.font = cell_font
+                c.border = thin_border
+                c.alignment = Alignment(horizontal='right' if col_idx in (3, 5, 6) else 'center', vertical='center')
+
+        for col in ws.columns:
+            col_letter = openpyxl.utils.get_column_letter(col[0].column)
+            max_len = max((len(str(cell.value or '')) for cell in col[1:]), default=10)
+            ws.column_dimensions[col_letter].width = min(42, max(12, max_len + 5))
+
+        buf = BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        resp = HttpResponse(
+            buf.getvalue(),
+            content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        )
+        resp['Content-Disposition'] = f'attachment; filename="sanaa_housing_{report_type}_report.xlsx"'
+        return resp
 
     return render(request, 'audit_reports/reports.html', {
         'report_type': report_type,
-        'current_report_title': titles.get(report_type, titles['occupancy']),
-        'branches': HousingBranch.objects.all(),
-        'buildings': buildings_stats,
-        'academic_years': HousingYear.objects.all(),
-        'total_residencies_count': Residence.objects.count(),
-        'active_residencies_count': Residence.objects.filter(status=Residence.Status.ACTIVE).count(),
-        'residencies': Residence.objects.select_related('student', 'branch', 'building', 'room', 'bed').all()[:50],
+        'current_report_title': titles[report_type],
+        'generation_time': timezone.now(),
+        'today': timezone.localdate(),
+        'current_year': current_year,
+        'selected_year_id': selected_year_id,
+        'selected_branch_id': selected_branch_id,
+        'branches': branches_qs,
+        'buildings': bldgs_qs,
+        'academic_years': years_qs,
+        'total_residencies_count': res_qs.count(),
+        'active_residencies_count': res_qs.filter(status=Residence.Status.ACTIVE).count(),
+        'residencies': res_qs[:150],
         'total_apps': total_apps,
-        'accepted_apps': HousingApplication.objects.filter(
-            status__in=[HousingApplication.Status.FINAL_APPROVED, HousingApplication.Status.BED_ALLOCATED]
-        ).count(),
-        'rejected_apps': HousingApplication.objects.filter(
-            status__in=[HousingApplication.Status.REJECTED, HousingApplication.Status.INELIGIBLE]
-        ).count(),
+        'accepted_apps': accepted_apps,
+        'rejected_apps': rejected_apps,
         'avg_merit': round(float(avg_merit), 1),
-        'applications': HousingApplication.objects.select_related('student', 'branch', 'academic_snapshot').all()[:50],
-        'vouchers': PaymentVoucher.objects.select_related('application__student').all()[:50],
-        'violations': Violation.objects.select_related('student', 'building').all()[:50],
-        'total_attendance': AttendanceRecord.objects.count(),
-        'today_present': AttendanceRecord.objects.filter(status=AttendanceRecord.Status.PRESENT).count(),
-        'leaves': LeaveRequest.objects.select_related('student', 'branch').all()[:50],
+        'apps_by_status': apps_by_status,
+        'apps_by_branch': apps_by_branch,
+        'applications': apps_qs[:150],
+        'hafithas': vouchers_qs[:150],
+        'vouchers': vouchers_qs[:150],
+        'violations': violations_qs[:150],
+        'total_attendance': total_attendance,
+        'today_present': today_present,
+        'today_absent': today_absent,
+        'today_on_leave': today_on_leave,
+        'appeals_total': appeals_qs.count(),
+        'appeals_pending': appeals_qs.filter(status=Appeal.Status.PENDING).count(),
+        'appeals_accepted': appeals_qs.filter(status=Appeal.Status.ACCEPTED).count(),
+        'appeals_rejected': appeals_qs.filter(status=Appeal.Status.REJECTED).count(),
+        'appeals_by_type': appeals_by_type,
+        'leaves': LeaveRequest.objects.select_related('student', 'branch').all()[:100],
     })
 
 
